@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import logging
 import socket
 from datetime import datetime, timedelta
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, Platform
@@ -31,6 +33,19 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS: list[Platform] = [Platform.SENSOR]
 STORAGE_VERSION = 1
 STORAGE_KEY = "snmp_printer_cached_data"
+
+
+def _has_valid_cache(cache: dict[str, Any]) -> bool:
+    """Return True if cached data contains real printer information."""
+    printer_data = cache.get("data")
+    if not isinstance(printer_data, dict):
+        return False
+    info = printer_data.get("info") or {}
+    return bool(
+        printer_data.get("supplies")
+        or info.get("description")
+        or info.get("serial_number")
+    )
 
 
 async def async_resolve_device_name(
@@ -139,33 +154,68 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Create coordinator
     async def async_update_data():
         """Fetch data from SNMP printer."""
+        nonlocal cached_data
         try:
             system_info = await snmp_client.get_system_info()
             device_info = await snmp_client.get_device_info()
+            supplies = await snmp_client.get_supplies()
+            input_trays = await snmp_client.get_input_trays()
+            cover_state = await snmp_client.get_cover_status()
+            display_text = await snmp_client.get_display_text()
+            errors = await snmp_client.get_printer_errors()
+
+            if not snmp_client.is_online:
+                raise ConnectionError(
+                    f"Lost SNMP connection to printer {entry.data[CONF_HOST]} during update"
+                )
+
             data = {
                 "info": {**system_info, **device_info},
                 "status": device_info,
                 "device_name": await async_get_device_name(),
-                "cover_status": {"state": await snmp_client.get_cover_status()},
+                "cover_status": {"state": cover_state},
                 "page_count": device_info.get(
                     "page_counts", {"total": device_info.get("page_count")}
                 ),
-                "supplies": await snmp_client.get_supplies(),
-                "input_trays": await snmp_client.get_input_trays(),
-                "display_text": await snmp_client.get_display_text(),
-                "errors": await snmp_client.get_printer_errors(),
+                "supplies": supplies,
+                "input_trays": input_trays,
+                "display_text": display_text,
+                "errors": errors,
                 "web_interface_available": await check_web_interface(
                     entry.data[CONF_HOST], hass
                 ),
             }
 
-            # Save successful data to cache with timestamp
-            cache_data = {
-                "data": data,
-                "timestamp": datetime.now().isoformat(),
-                "host": entry.data[CONF_HOST],
-            }
-            await store.async_save(cache_data)
+            # Preserve previously cached supplies/trays/identifiers if the printer
+            # responded during boot or sleep transition before Printer-MIB was ready.
+            if _has_valid_cache(cached_data):
+                prev_data = cached_data["data"]
+                if not data["supplies"] and prev_data.get("supplies"):
+                    data["supplies"] = copy.deepcopy(prev_data["supplies"])
+                if not data["input_trays"] and prev_data.get("input_trays"):
+                    data["input_trays"] = copy.deepcopy(prev_data["input_trays"])
+                if (
+                    data["page_count"].get("total") is None
+                    and prev_data.get("page_count", {}).get("total") is not None
+                ):
+                    data["page_count"] = copy.deepcopy(prev_data["page_count"])
+                for key in ("serial_number", "description", "mac_address"):
+                    if not data["info"].get(key) and prev_data.get("info", {}).get(key):
+                        data["info"][key] = prev_data["info"][key]
+
+            # Save valid data to cache with timestamp (before mutating runtime flags)
+            if (
+                data["supplies"]
+                or data["info"].get("description")
+                or data["info"].get("serial_number")
+            ):
+                cache_data = {
+                    "data": copy.deepcopy(data),
+                    "timestamp": datetime.now().isoformat(),
+                    "host": entry.data[CONF_HOST],
+                }
+                cached_data = cache_data
+                await store.async_save(cache_data)
 
             # Mark as online
             data["is_online"] = True
@@ -174,7 +224,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         except Exception as err:
             # Check if this is a connection-related error
             error_msg = str(err).lower()
-            is_connection_error = any(
+            is_connection_error = isinstance(
+                err, (ConnectionError, TimeoutError, OSError)
+            ) or any(
                 keyword in error_msg
                 for keyword in [
                     "timeout",
@@ -189,16 +241,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 ]
             )
 
-            # If we have cached data and this is a connection issue, return cached data
-            if cached_data.get("data") and is_connection_error:
-                _LOGGER.warning(
+            # If we have valid cached data and this is a connection issue, return cached data
+            if _has_valid_cache(cached_data) and is_connection_error:
+                _LOGGER.debug(
                     "Printer %s is offline (%s), using cached data from %s",
                     entry.data[CONF_HOST],
                     err,
                     cached_data.get("timestamp", "unknown"),
                 )
 
-                cached_printer_data = cached_data["data"].copy()
+                cached_printer_data = copy.deepcopy(cached_data["data"])
                 cached_printer_data["is_online"] = False
                 cached_printer_data["offline_since"] = cached_data.get("timestamp")
 
