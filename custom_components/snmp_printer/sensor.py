@@ -13,7 +13,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, PERCENTAGE, UnitOfTime
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import (
@@ -26,6 +26,20 @@ from .const import DOMAIN
 _LOGGER = logging.getLogger(__name__)
 
 
+def _get_printer_unique_id(
+    coordinator: DataUpdateCoordinator, entry: ConfigEntry
+) -> str:
+    """Return stable unique ID prefix for printer entities."""
+    if coordinator.data:
+        info = coordinator.data.get("info", {})
+        uid = info.get("serial_number") or info.get("mac_address")
+        if uid:
+            return uid
+    if entry.unique_id:
+        return entry.unique_id
+    return entry.data[CONF_HOST]
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -34,34 +48,51 @@ async def async_setup_entry(
     """Set up SNMP Printer sensors based on a config entry."""
     coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
 
-    entities = []
+    entities: list[SensorEntity] = [
+        PrinterStatusSensor(coordinator, entry),
+        PrinterCoverStatusSensor(coordinator, entry),
+        PrinterPageCountSensor(coordinator, entry),
+        PrinterErrorSensor(coordinator, entry),
+        PrinterDisplayTextSensor(coordinator, entry),
+    ]
 
-    # Add main status sensor
-    entities.append(PrinterStatusSensor(coordinator, entry))
+    known_supply_indices: set[Any] = set()
+    known_tray_indices: set[Any] = set()
 
-    # Add cover status sensor
-    entities.append(PrinterCoverStatusSensor(coordinator, entry))
-
-    # Add page count sensor
-    entities.append(PrinterPageCountSensor(coordinator, entry))
-
-    # Add error sensor
-    entities.append(PrinterErrorSensor(coordinator, entry))
-
-    # Add display text sensor
-    entities.append(PrinterDisplayTextSensor(coordinator, entry))
-
-    # Add supply sensors (toner, ink, drums, etc.)
     if coordinator.data and "supplies" in coordinator.data:
         for supply in coordinator.data["supplies"]:
+            idx = supply.get("index")
+            known_supply_indices.add(idx)
             entities.append(PrinterSupplySensor(coordinator, entry, supply))
 
-    # Add tray sensors
     if coordinator.data and "input_trays" in coordinator.data:
         for tray in coordinator.data["input_trays"]:
+            idx = tray.get("index")
+            known_tray_indices.add(idx)
             entities.append(PrinterTraySensor(coordinator, entry, tray))
 
     async_add_entities(entities, True)
+
+    @callback
+    def _async_add_dynamic_entities() -> None:
+        """Register supply and tray sensors if printer came online after startup."""
+        if not coordinator.data:
+            return
+        new_entities: list[SensorEntity] = []
+        for supply in coordinator.data.get("supplies", []):
+            idx = supply.get("index")
+            if idx not in known_supply_indices:
+                known_supply_indices.add(idx)
+                new_entities.append(PrinterSupplySensor(coordinator, entry, supply))
+        for tray in coordinator.data.get("input_trays", []):
+            idx = tray.get("index")
+            if idx not in known_tray_indices:
+                known_tray_indices.add(idx)
+                new_entities.append(PrinterTraySensor(coordinator, entry, tray))
+        if new_entities:
+            async_add_entities(new_entities)
+
+    entry.async_on_unload(coordinator.async_add_listener(_async_add_dynamic_entities))
 
 
 class PrinterSensorBase(CoordinatorEntity, SensorEntity):
@@ -93,9 +124,12 @@ class PrinterSensorBase(CoordinatorEntity, SensorEntity):
     @property
     def device_info(self) -> DeviceInfo:
         """Return device information."""
+        unique_id = _get_printer_unique_id(self.coordinator, self._entry)
         data = self.coordinator.data
-        info = data.get("info", {}) if data else {}
-        status = data.get("status", {}) if data else {}
+        if not data:
+            return DeviceInfo(identifiers={(DOMAIN, unique_id)})
+        info = data.get("info", {})
+        status = data.get("status", {})
 
         # Extract manufacturer and model from description
         description = info.get("description", "")
@@ -127,8 +161,7 @@ class PrinterSensorBase(CoordinatorEntity, SensorEntity):
         elif "Xerox" in description:
             manufacturer = "Xerox"
 
-        # Use serial number or host as unique ID
-        unique_id = info.get("serial_number", self._entry.data[CONF_HOST])
+        # unique_id already resolved via _get_printer_unique_id
 
         # Prefer a DNS-based device name when configured (issue #19), otherwise
         # fall back to the SNMP model name and finally the host address.
@@ -164,13 +197,7 @@ class PrinterStatusSensor(PrinterSensorBase):
         """Initialize the sensor."""
         super().__init__(coordinator, entry)
         self._attr_translation_key = "status"
-        unique_id = (
-            self.coordinator.data.get("info", {}).get(
-                "serial_number", entry.data[CONF_HOST]
-            )
-            if self.coordinator.data
-            else entry.data[CONF_HOST]
-        )
+        unique_id = _get_printer_unique_id(self.coordinator, entry)
         self._attr_unique_id = f"{unique_id}_status"
         self._attr_icon = "mdi:printer"
         self._attr_device_class = SensorDeviceClass.ENUM
@@ -235,13 +262,7 @@ class PrinterCoverStatusSensor(PrinterSensorBase):
         """Initialize the sensor."""
         super().__init__(coordinator, entry)
         self._attr_translation_key = "cover_status"
-        unique_id = (
-            self.coordinator.data.get("info", {}).get(
-                "serial_number", entry.data[CONF_HOST]
-            )
-            if self.coordinator.data
-            else entry.data[CONF_HOST]
-        )
+        unique_id = _get_printer_unique_id(self.coordinator, entry)
         self._attr_unique_id = f"{unique_id}_cover_status"
         self._attr_icon = "mdi:printer-3d-nozzle-alert"
 
@@ -277,13 +298,7 @@ class PrinterPageCountSensor(PrinterSensorBase):
         """Initialize the sensor."""
         super().__init__(coordinator, entry)
         self._attr_translation_key = "page_count"
-        unique_id = (
-            self.coordinator.data.get("info", {}).get(
-                "serial_number", entry.data[CONF_HOST]
-            )
-            if self.coordinator.data
-            else entry.data[CONF_HOST]
-        )
+        unique_id = _get_printer_unique_id(self.coordinator, entry)
         self._attr_unique_id = f"{unique_id}_page_count"
         self._attr_icon = "mdi:counter"
         self._attr_native_unit_of_measurement = "pages"
@@ -344,13 +359,7 @@ class PrinterSupplySensor(PrinterSensorBase):
             # Fallback to description for non-standard supplies
             self._attr_name = supply.get("description", "Supply")
 
-        unique_id = (
-            self.coordinator.data.get("info", {}).get(
-                "serial_number", entry.data[CONF_HOST]
-            )
-            if self.coordinator.data
-            else entry.data[CONF_HOST]
-        )
+        unique_id = _get_printer_unique_id(self.coordinator, entry)
         self._attr_unique_id = f"{unique_id}_supply_{supply.get('index')}"
         self._attr_native_unit_of_measurement = PERCENTAGE
         self._attr_state_class = SensorStateClass.MEASUREMENT
@@ -470,13 +479,7 @@ class PrinterTraySensor(PrinterSensorBase):
             # For non-standard trays (e.g., "MP Tray"), use explicit name
             self._attr_name = tray_name
 
-        unique_id = (
-            self.coordinator.data.get("info", {}).get(
-                "serial_number", entry.data[CONF_HOST]
-            )
-            if self.coordinator.data
-            else entry.data[CONF_HOST]
-        )
+        unique_id = _get_printer_unique_id(self.coordinator, entry)
         self._attr_unique_id = f"{unique_id}_tray_{tray.get('index')}"
         self._attr_native_unit_of_measurement = PERCENTAGE
         self._attr_icon = "mdi:tray"
@@ -540,13 +543,7 @@ class PrinterErrorSensor(PrinterSensorBase):
         """Initialize the sensor."""
         super().__init__(coordinator, entry)
         self._attr_translation_key = "errors"
-        unique_id = (
-            self.coordinator.data.get("info", {}).get(
-                "serial_number", entry.data[CONF_HOST]
-            )
-            if self.coordinator.data
-            else entry.data[CONF_HOST]
-        )
+        unique_id = _get_printer_unique_id(self.coordinator, entry)
         self._attr_unique_id = f"{unique_id}_errors"
         self._attr_icon = "mdi:alert"
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -578,13 +575,7 @@ class PrinterDisplayTextSensor(PrinterSensorBase):
         """Initialize the sensor."""
         super().__init__(coordinator, entry)
         self._attr_translation_key = "display"
-        unique_id = (
-            self.coordinator.data.get("info", {}).get(
-                "serial_number", entry.data[CONF_HOST]
-            )
-            if self.coordinator.data
-            else entry.data[CONF_HOST]
-        )
+        unique_id = _get_printer_unique_id(self.coordinator, entry)
         self._attr_unique_id = f"{unique_id}_display"
         self._attr_icon = "mdi:text-box"
         self._attr_entity_category = EntityCategory.DIAGNOSTIC

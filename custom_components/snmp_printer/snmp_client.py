@@ -168,6 +168,11 @@ class SNMPClient:
                 self._consecutive_failures,
             )
 
+    @property
+    def is_online(self) -> bool:
+        """Return True if the last SNMP communication succeeded."""
+        return self._connection_state == "online"
+
     def _mark_connection_success(self) -> None:
         """Mark a successful connection to reset error tracking."""
         if self._connection_state == "offline":
@@ -356,8 +361,11 @@ class SNMPClient:
 
     async def get_system_info(self) -> dict[str, Any]:
         """Get system information."""
+        description = await self._get_oid(OID_SYSTEM_DESCRIPTION)
+        if not self.is_online:
+            raise ConnectionError(f"No SNMP response from printer {self.host}")
         return {
-            "description": await self._get_oid(OID_SYSTEM_DESCRIPTION),
+            "description": description,
             "name": await self._get_oid(OID_SYSTEM_NAME),
             "contact": await self._get_oid(OID_SYSTEM_CONTACT),
             "location": await self._get_oid(OID_SYSTEM_LOCATION),
