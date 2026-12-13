@@ -11,7 +11,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_USERNAME
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import FlowResult
+from homeassistant.data_entry_flow import AbortFlow, FlowResult
 from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
@@ -468,6 +468,13 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if not host:
             return self.async_abort(reason="unknown")
 
+        # A known address needs no SNMP probe, including while its printer is
+        # asleep or disabled. New addresses still resolve the serial below so
+        # rediscovery can update an existing printer after an IP change.
+        for entry in self._async_current_entries():
+            if entry.options.get(CONF_HOST, entry.data.get(CONF_HOST)) == host:
+                return self.async_abort(reason="already_configured")
+
         # Check if we already processed this IP in this session (class variable)
         if host in SNMPPrinterConfigFlow._discovered_hosts:
             _LOGGER.debug(
@@ -598,6 +605,9 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             # If we got here, it's a valid printer
             return await self.async_step_zeroconf_confirm()
 
+        except AbortFlow:
+            # already_configured is a normal flow result, not a discovery error.
+            raise
         except Exception as err:  # pylint: disable=broad-except
             _LOGGER.error("Error processing discovered device at %s: %s", host, err)
             import traceback
