@@ -141,14 +141,13 @@ class PrinterSensorBase(CoordinatorEntity, SensorEntity):
             name=device_name,
             manufacturer=manufacturer,
             model=model,
+            configuration_url=(
+                f"http://{self._entry.data[CONF_HOST]}"
+                if data and data.get("web_interface_available")
+                else None
+            ),
+            serial_number=info.get("serial_number"),
         )
-
-        # Add configuration URL if web interface is available
-        if data and data.get("web_interface_available"):
-            device_info["configuration_url"] = f"http://{self._entry.data[CONF_HOST]}"
-
-        if info.get("serial_number"):
-            device_info["serial_number"] = info["serial_number"]
 
         return device_info
 
