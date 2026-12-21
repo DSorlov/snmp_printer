@@ -456,13 +456,6 @@ class SNMPClient:
             color = "Unknown"
             description_lower = description.lower()
 
-            # Override only matching toner supplies, never waste containers.
-            if "toner" in description_lower or "cartridge" in description_lower:
-                for color, value in ricoh_toner.items():
-                    if color in description_lower and "waste" not in description_lower:
-                        percentage = value
-                        break
-
             # Log the description for debugging color extraction
             _LOGGER.debug(
                 "Supply %s: description='%s', extracting color...", index, description
@@ -492,6 +485,22 @@ class SNMPClient:
                 color = "Photo"
             elif "gray" in description_lower or "grey" in description_lower:
                 color = "Gray"
+
+            # Map vendor percentages using the normalized supply color.
+            # Do not assign toner values to waste containers or other supplies.
+            if (
+                ricoh_toner
+                and color in ("Cyan", "Magenta", "Yellow", "Black")
+                and "waste" not in description_lower
+                and (
+                    "toner" in description_lower
+                    or "cartridge" in description_lower
+                    or SUPPLY_TYPE.get(supply_type) == "toner"
+                )
+            ):
+                vendor_percentage = ricoh_toner.get(color.lower())
+                if vendor_percentage is not None:
+                    percentage = vendor_percentage
 
             _LOGGER.debug("Supply %s: extracted color='%s'", index, color)
 
