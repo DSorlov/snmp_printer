@@ -222,6 +222,10 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
             model = _extract_model(system_info)
             manufacturer = _extract_manufacturer(system_info.get("description") or "")
+            # Some Ricoh printers omit the vendor from the generic SNMP
+            # description, but expose a recognizable Aficio model name.
+            if manufacturer == "Unknown" and model.lower().startswith("aficio "):
+                manufacturer = "Ricoh"
             return {
                 CONF_HOST: host,
                 "model": model,
