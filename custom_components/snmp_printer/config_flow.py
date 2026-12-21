@@ -590,6 +590,8 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             # Extract manufacturer and model from the SNMP description
             model = _extract_model(system_info)
             manufacturer = _extract_manufacturer(system_info.get("description") or "")
+            if manufacturer == "Unknown" and model.lower().startswith("aficio "):
+                manufacturer = "Ricoh"
 
             # Get serial number for unique ID
             unique_id = device_info.get("serial_number")
