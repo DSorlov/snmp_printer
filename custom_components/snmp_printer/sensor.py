@@ -413,8 +413,8 @@ class PrinterSupplySensor(PrinterSensorBase):
         if "wastetoner" in supply_type or (
             "waste" in description and ("toner" in description or "cartridge" in description)
         ):
-            self._attr_translation_key = "waste_toner"
-            self._attr_name = None
+            self._attr_translation_key = None
+            self._attr_name = "Toner Waste"
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
         # Set icon based on color - use droplets for all ink/toner
@@ -543,8 +543,8 @@ class PrinterTraySensor(PrinterSensorBase):
         self._attr_native_unit_of_measurement = PERCENTAGE
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         if "bypass" in tray_name.lower() or "mp tray" in tray_name.lower():
-            self._attr_translation_key = "tray_bypass"
-            self._attr_name = None
+            self._attr_translation_key = None
+            self._attr_name = "Tray Bypass"
         self._attr_icon = "mdi:tray"
         self._attr_state_class = SensorStateClass.MEASUREMENT
 
