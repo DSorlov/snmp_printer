@@ -26,15 +26,15 @@ from .const import DOMAIN
 _LOGGER = logging.getLogger(__name__)
 
 RICOH_COUNTER_DEFINITIONS = {
-    "device_total": "Device total pages",
-    "device_color": "Device color pages",
-    "device_black": "Device black and white pages",
-    "printer_total": "Printer total pages",
-    "printer_color": "Printer color pages",
-    "printer_black": "Printer black and white pages",
-    "copier_total": "Copier total pages",
-    "copier_color": "Copier color pages",
-    "copier_black": "Copier black and white pages",
+    "device_total": "Pages Device Total",
+    "device_color": "Pages Device Color",
+    "device_black": "Pages Device Black",
+    "printer_total": "Pages Printer Total",
+    "printer_color": "Pages Printer Color",
+    "printer_black": "Pages Printer Black",
+    "copier_total": "Pages Copier Total",
+    "copier_color": "Pages Copier Color",
+    "copier_black": "Pages Copier Black",
 }
 
 
@@ -189,6 +189,7 @@ class PrinterStatusSensor(PrinterSensorBase):
         """Initialize the sensor."""
         super().__init__(coordinator, entry)
         self._attr_translation_key = "status"
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
         unique_id = (
             self.coordinator.data.get("info", {}).get(
                 "serial_number", entry.data[CONF_HOST]
@@ -260,6 +261,7 @@ class PrinterCoverStatusSensor(PrinterSensorBase):
         """Initialize the sensor."""
         super().__init__(coordinator, entry)
         self._attr_translation_key = "cover_status"
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
         unique_id = (
             self.coordinator.data.get("info", {}).get(
                 "serial_number", entry.data[CONF_HOST]
@@ -405,6 +407,16 @@ class PrinterSupplySensor(PrinterSensorBase):
         self._attr_native_unit_of_measurement = PERCENTAGE
         self._attr_state_class = SensorStateClass.MEASUREMENT
 
+        # Waste toner is a diagnostic supply, not a normal toner level.
+        supply_type = str(supply.get("type", "")).lower()
+        description = str(supply.get("description", "")).lower()
+        if "wastetoner" in supply_type or (
+            "waste" in description and ("toner" in description or "cartridge" in description)
+        ):
+            self._attr_translation_key = "waste_toner"
+            self._attr_name = None
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+
         # Set icon based on color - use droplets for all ink/toner
         if color in [
             "Black",
@@ -529,6 +541,10 @@ class PrinterTraySensor(PrinterSensorBase):
         )
         self._attr_unique_id = f"{unique_id}_tray_{tray.get('index')}"
         self._attr_native_unit_of_measurement = PERCENTAGE
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        if "bypass" in tray_name.lower() or "mp tray" in tray_name.lower():
+            self._attr_translation_key = "tray_bypass"
+            self._attr_name = None
         self._attr_icon = "mdi:tray"
         self._attr_state_class = SensorStateClass.MEASUREMENT
 
