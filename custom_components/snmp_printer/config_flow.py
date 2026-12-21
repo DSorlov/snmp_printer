@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import logging
+import time
 from typing import Any
 
 import voluptuous as vol
@@ -42,6 +43,8 @@ from .const import (
     SCAN_MAX_HOSTS,
     SCAN_TIMEOUT,
 )
+from pysnmp.hlapi.v3arch.asyncio import SnmpEngine
+
 from .snmp_client import SNMPClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -185,7 +188,11 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         port: int,
     ) -> list[dict[str, Any]]:
         """Probe each host concurrently and return the printers that respond."""
+        started = time.monotonic()
         semaphore = asyncio.Semaphore(SCAN_CONCURRENCY)
+        # Reuse one SNMP engine for the scan rather than constructing one
+        # (including its MIB setup) for every IP address.
+        engine = await asyncio.to_thread(SnmpEngine)
         existing = {
             entry.data.get(CONF_HOST) for entry in self._async_current_entries()
         }
@@ -204,6 +211,7 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     retries=0,
                     quiet=True,
                 )
+                client._engine = engine
                 # Probe with a single OID first; unreachable hosts (the common
                 # case during a scan) are skipped after one timeout.
                 try:
@@ -222,6 +230,10 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
             model = _extract_model(system_info)
             manufacturer = _extract_manufacturer(system_info.get("description") or "")
+            # Some Ricoh printers omit the vendor from the generic SNMP
+            # description, but expose a recognizable Aficio model name.
+            if manufacturer == "Unknown" and model.lower().startswith("aficio "):
+                manufacturer = "Ricoh"
             return {
                 CONF_HOST: host,
                 "model": model,
@@ -229,7 +241,12 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             }
 
         results = await asyncio.gather(*(probe(ip) for ip in hosts))
-        return [result for result in results if result]
+        found = [result for result in results if result]
+        _LOGGER.info(
+            "SNMP scan completed: %d hosts, %d results, %.1f seconds",
+            len(hosts), len(found), time.monotonic() - started,
+        )
+        return found
 
     async def async_step_scan_select(
         self, user_input: dict[str, Any] | None = None
@@ -286,6 +303,13 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
 
         if user_input is not None:
+            # Protect legacy entries without a unique ID from duplicates.
+            if any(
+                entry.data.get(CONF_HOST) == user_input[CONF_HOST]
+                for entry in self._async_current_entries()
+            ):
+                return self.async_abort(reason="already_configured")
+
             # Create SNMP client and test connection
             client = SNMPClient(
                 host=user_input[CONF_HOST],
@@ -468,6 +492,14 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if not host:
             return self.async_abort(reason="unknown")
 
+        # Existing entries may predate unique IDs. Avoid rediscovering the
+        # same printer by its configured host before attempting SNMP.
+        if any(
+            entry.data.get(CONF_HOST) == host
+            for entry in self._async_current_entries()
+        ):
+            return self.async_abort(reason="already_configured")
+
         # Check if we already processed this IP in this session (class variable)
         if host in SNMPPrinterConfigFlow._discovered_hosts:
             _LOGGER.debug(
@@ -558,6 +590,8 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             # Extract manufacturer and model from the SNMP description
             model = _extract_model(system_info)
             manufacturer = _extract_manufacturer(system_info.get("description") or "")
+            if manufacturer == "Unknown" and model.lower().startswith("aficio "):
+                manufacturer = "Ricoh"
 
             # Get serial number for unique ID
             unique_id = device_info.get("serial_number")

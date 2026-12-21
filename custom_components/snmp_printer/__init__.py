@@ -150,6 +150,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 "page_count": device_info.get(
                     "page_counts", {"total": device_info.get("page_count")}
                 ),
+                "ricoh_counters": await snmp_client.get_ricoh_counters(),
                 "supplies": await snmp_client.get_supplies(),
                 "input_trays": await snmp_client.get_input_trays(),
                 "display_text": await snmp_client.get_display_text(),
