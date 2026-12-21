@@ -84,7 +84,7 @@
   "entity": {
     "sensor": {
       "status": {
-        "name": "Status",
+        "name": "Status Printer",
         "state": {
           "idle": "Idle",
           "printing": "Printing",
@@ -94,28 +94,28 @@
         }
       },
       "page_count": {
-        "name": "Page count"
+        "name": "Pages Total"
       },
       "cover_status": {
-        "name": "Cover status"
+        "name": "Status Cover"
       },
       "errors": {
-        "name": "Errors"
+        "name": "Diagnostic Errors"
       },
       "display": {
-        "name": "Display"
+        "name": "Diagnostic Display"
       },
       "black": {
-        "name": "Black"
+        "name": "Toner Black"
       },
       "cyan": {
-        "name": "Cyan"
+        "name": "Toner Cyan"
       },
       "magenta": {
-        "name": "Magenta"
+        "name": "Toner Magenta"
       },
       "yellow": {
-        "name": "Yellow"
+        "name": "Toner Yellow"
       },
       "light_cyan": {
         "name": "Light cyan"
@@ -140,6 +140,12 @@
       },
       "tray_4": {
         "name": "Tray 4"
+      },
+      "tray_bypass": {
+        "name": "Tray Bypass"
+      },
+      "waste_toner": {
+        "name": "Toner Waste"
       }
     }
   },
