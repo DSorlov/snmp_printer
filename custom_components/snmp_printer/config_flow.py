@@ -286,6 +286,13 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
 
         if user_input is not None:
+            # Protect legacy entries without a unique ID from duplicates.
+            if any(
+                entry.data.get(CONF_HOST) == user_input[CONF_HOST]
+                for entry in self._async_current_entries()
+            ):
+                return self.async_abort(reason="already_configured")
+
             # Create SNMP client and test connection
             client = SNMPClient(
                 host=user_input[CONF_HOST],
@@ -467,6 +474,14 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if not host:
             return self.async_abort(reason="unknown")
+
+        # Existing entries may predate unique IDs. Avoid rediscovering the
+        # same printer by its configured host before attempting SNMP.
+        if any(
+            entry.data.get(CONF_HOST) == host
+            for entry in self._async_current_entries()
+        ):
+            return self.async_abort(reason="already_configured")
 
         # Check if we already processed this IP in this session (class variable)
         if host in SNMPPrinterConfigFlow._discovered_hosts:
