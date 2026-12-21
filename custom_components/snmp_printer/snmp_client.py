@@ -61,6 +61,19 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# Ricoh Aficio SP C242SF vendor-specific OIDs (firmware V1.19).
+RICOH_MODEL_OID = "1.3.6.1.4.1.367.3.2.1.1.1.1.0"
+RICOH_FIRMWARE_OID = "1.3.6.1.4.1.367.3.2.1.1.1.2.0"
+RICOH_TONER_BASE = "1.3.6.1.4.1.367.3.2.1.2.24.1.1.5"
+RICOH_COUNTER_BASE = "1.3.6.1.4.1.367.3.2.1.2.19.5.1.9"
+RICOH_TONER_INDICES = {"cyan": 1, "magenta": 2, "yellow": 3, "black": 4}
+RICOH_COUNTER_INDICES = {
+    "device_total": 1, "device_color": 2, "device_black": 3,
+    "printer_total": 4, "printer_color": 5, "printer_black": 6,
+    "copier_total": 8, "copier_color": 9, "copier_black": 11,
+}
+
+
 
 class SNMPClient:
     """SNMP client for printer communication."""
@@ -384,8 +397,13 @@ class SNMPClient:
 
         # Get page counts
         page_counts = await self.get_page_counts()
+        model = await self._get_oid(RICOH_MODEL_OID)
+        ricoh_model = "Aficio SP C242SF" if model and str(model).strip() == "Aficio SP C242SF" else None
+        firmware = await self._get_oid(RICOH_FIRMWARE_OID) if ricoh_model else None
 
         return {
+            "ricoh_model": ricoh_model,
+            "firmware": str(firmware).strip() if firmware else None,
             "state": PRINTER_STATUS.get(
                 int(device_state) if device_state else 1, "unknown"
             ),
@@ -405,6 +423,18 @@ class SNMPClient:
         max_capacities = await self._walk_oid(OID_MARKER_SUPPLIES_MAX_CAPACITY)
         levels = await self._walk_oid(OID_MARKER_SUPPLIES_LEVEL)
 
+        ricoh_toner = {}
+        model = await self._get_oid(RICOH_MODEL_OID)
+        if model and str(model).strip() == "Aficio SP C242SF":
+            for color, index in RICOH_TONER_INDICES.items():
+                value = await self._get_oid(f"{RICOH_TONER_BASE}.{index}")
+                try:
+                    percentage = int(value)
+                    if 0 <= percentage <= 100:
+                        ricoh_toner[color] = percentage
+                except (TypeError, ValueError):
+                    pass
+
         supplies = []
         for index in descriptions.keys():
             supply_type = int(types.get(index, 1))
@@ -418,13 +448,20 @@ class SNMPClient:
                 percentage = int((level / max_capacity) * 100)
             elif level == -2:  # Unknown
                 percentage = None
-            elif level == -3:  # At least one supply is at some level
-                percentage = 50
+            elif level == -3:  # Level cannot be expressed numerically
+                percentage = None
 
             # Extract color from description
             description = descriptions[index]
             color = "Unknown"
             description_lower = description.lower()
+
+            # Override only matching toner supplies, never waste containers.
+            if "toner" in description_lower or "cartridge" in description_lower:
+                for color, value in ricoh_toner.items():
+                    if color in description_lower and "waste" not in description_lower:
+                        percentage = value
+                        break
 
             # Log the description for debugging color extraction
             _LOGGER.debug(
@@ -540,6 +577,22 @@ class SNMPClient:
         """Get printer error messages."""
         errors = await self._get_oid(OID_DEVICE_ERRORS)
         return errors if errors and errors != "0" and errors != "" else None
+
+    async def get_ricoh_counters(self) -> dict[str, int | None]:
+        """Read Ricoh page counters for the verified model."""
+        model = await self._get_oid(RICOH_MODEL_OID)
+        if not model or str(model).strip() != "Aficio SP C242SF":
+            return {}
+
+        counters = {}
+        for key, index in RICOH_COUNTER_INDICES.items():
+            value = await self._get_oid(f"{RICOH_COUNTER_BASE}.{index}")
+            try:
+                number = int(value)
+                counters[key] = number if number >= 0 else None
+            except (TypeError, ValueError):
+                counters[key] = None
+        return counters
 
     async def get_page_counts(self) -> dict[str, int]:
         """Get page counts including total, color, and black/white pages."""
