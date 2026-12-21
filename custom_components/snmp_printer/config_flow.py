@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import logging
+import time
 from typing import Any
 
 import voluptuous as vol
@@ -42,6 +43,8 @@ from .const import (
     SCAN_MAX_HOSTS,
     SCAN_TIMEOUT,
 )
+from pysnmp.hlapi.v3arch.asyncio import SnmpEngine
+
 from .snmp_client import SNMPClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -185,7 +188,11 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         port: int,
     ) -> list[dict[str, Any]]:
         """Probe each host concurrently and return the printers that respond."""
+        started = time.monotonic()
         semaphore = asyncio.Semaphore(SCAN_CONCURRENCY)
+        # Reuse one SNMP engine for the scan rather than constructing one
+        # (including its MIB setup) for every IP address.
+        engine = await asyncio.to_thread(SnmpEngine)
         existing = {
             entry.data.get(CONF_HOST) for entry in self._async_current_entries()
         }
@@ -204,6 +211,7 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     retries=0,
                     quiet=True,
                 )
+                client._engine = engine
                 # Probe with a single OID first; unreachable hosts (the common
                 # case during a scan) are skipped after one timeout.
                 try:
@@ -233,7 +241,12 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             }
 
         results = await asyncio.gather(*(probe(ip) for ip in hosts))
-        return [result for result in results if result]
+        found = [result for result in results if result]
+        _LOGGER.info(
+            "SNMP scan completed: %d hosts, %d results, %.1f seconds",
+            len(hosts), len(found), time.monotonic() - started,
+        )
+        return found
 
     async def async_step_scan_select(
         self, user_input: dict[str, Any] | None = None
