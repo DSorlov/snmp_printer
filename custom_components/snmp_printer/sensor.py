@@ -25,6 +25,19 @@ from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
+RICOH_COUNTER_DEFINITIONS = {
+    "device_total": "Device total pages",
+    "device_color": "Device color pages",
+    "device_black": "Device black and white pages",
+    "printer_total": "Printer total pages",
+    "printer_color": "Printer color pages",
+    "printer_black": "Printer black and white pages",
+    "copier_total": "Copier total pages",
+    "copier_color": "Copier color pages",
+    "copier_black": "Copier black and white pages",
+}
+
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -44,6 +57,11 @@ async def async_setup_entry(
 
     # Add page count sensor
     entities.append(PrinterPageCountSensor(coordinator, entry))
+
+    # Only expose vendor counters for the verified Ricoh model.
+    if coordinator.data and coordinator.data.get("info", {}).get("ricoh_model"):
+        for key, name in RICOH_COUNTER_DEFINITIONS.items():
+            entities.append(RicohCounterSensor(coordinator, entry, key, name))
 
     # Add error sensor
     entities.append(PrinterErrorSensor(coordinator, entry))
@@ -127,6 +145,10 @@ class PrinterSensorBase(CoordinatorEntity, SensorEntity):
         elif "Xerox" in description:
             manufacturer = "Xerox"
 
+        if info.get("ricoh_model"):
+            manufacturer = "Ricoh"
+            model = info["ricoh_model"]
+
         # Use serial number or host as unique ID
         unique_id = info.get("serial_number", self._entry.data[CONF_HOST])
 
@@ -142,6 +164,9 @@ class PrinterSensorBase(CoordinatorEntity, SensorEntity):
             manufacturer=manufacturer,
             model=model,
         )
+
+        if info.get("firmware"):
+            device_info["sw_version"] = info["firmware"]
 
         # Add configuration URL if web interface is available
         if data and data.get("web_interface_available"):
@@ -320,6 +345,31 @@ class PrinterPageCountSensor(PrinterSensorBase):
                 attrs["last_updated"] = offline_since
 
         return attrs
+
+
+class RicohCounterSensor(PrinterSensorBase):
+    """Ricoh device, printer and copier page counter."""
+
+    def __init__(
+        self, coordinator: DataUpdateCoordinator, entry: ConfigEntry,
+        key: str, name: str,
+    ) -> None:
+        super().__init__(coordinator, entry)
+        self._counter_key = key
+        self._attr_name = name
+        info = coordinator.data.get("info", {}) if coordinator.data else {}
+        unique_id = info.get("serial_number") or entry.data[CONF_HOST]
+        self._attr_unique_id = f"{unique_id}_ricoh_{key}"
+        self._attr_native_unit_of_measurement = "pages"
+        self._attr_state_class = SensorStateClass.TOTAL_INCREASING
+        self._attr_icon = "mdi:counter"
+
+    @property
+    def native_value(self) -> int | None:
+        """Return the latest vendor counter value."""
+        if not self.coordinator.data:
+            return None
+        return self.coordinator.data.get("ricoh_counters", {}).get(self._counter_key)
 
 
 class PrinterSupplySensor(PrinterSensorBase):
