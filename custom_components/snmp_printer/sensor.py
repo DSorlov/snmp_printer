@@ -21,7 +21,7 @@ from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
 )
 
-from .const import DOMAIN
+from .const import DOMAIN, PRINTER_STATUS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -173,14 +173,7 @@ class PrinterStatusSensor(PrinterSensorBase):
         self._attr_unique_id = f"{unique_id}_status"
         self._attr_icon = "mdi:printer"
         self._attr_device_class = SensorDeviceClass.ENUM
-        self._attr_options = [
-            "idle",
-            "printing",
-            "warming_up",
-            "online",
-            "offline",
-            "unknown",
-        ]
+        self._attr_options = [*PRINTER_STATUS.values(), "online", "offline"]
 
     @property
     def native_value(self) -> str:

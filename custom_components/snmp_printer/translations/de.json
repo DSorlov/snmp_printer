@@ -89,6 +89,7 @@
           "idle": "Bereit",
           "printing": "Druckt",
           "warming_up": "Aufwärmen",
+          "other": "Sonstiges",
           "offline": "Offline (zwischengespeicherte Daten)",
           "unknown": "Unbekannt"
         }

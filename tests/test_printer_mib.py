@@ -33,6 +33,17 @@ class PrinterMibTest(unittest.IsolatedAsyncioTestCase):
             [("toner", "consumed"), ("opc", "consumed"), ("wasteToner", "filled")],
         )
 
+    async def test_supply_level(self):
+        for level, expected in (("50", 25), ("0", 0), ("-2", None), ("-3", None)):
+            tables = {
+                f"{SUPPLIES}.6.1": {"1": "Black Toner"},
+                f"{SUPPLIES}.8.1": {"1": "200"},
+                f"{SUPPLIES}.9.1": {"1": level},
+            }
+            with self.subTest(level=level), self.walk(tables):
+                supplies = await self.client.get_supplies()
+                self.assertEqual(supplies[0]["percentage"], expected)
+
     async def test_cover_status(self):
         for covers, expected in (
             ({}, "unknown"),

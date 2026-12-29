@@ -89,6 +89,7 @@
           "idle": "Inactivo",
           "printing": "Imprimiendo",
           "warming_up": "Calentando",
+          "other": "Otro",
           "offline": "Desconectado (datos en caché)",
           "unknown": "Desconocido"
         }

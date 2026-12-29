@@ -21,6 +21,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Printers that are already configured are no longer probed again when they are
   rediscovered, and SNMP MIB files are no longer loaded in the event loop
   (upstream pull request #48 by Uwe Grimm)
+- The status sensor no longer fails while a printer is warming up or reports the
+  status `other`, for example in sleep mode. Reported with a suggested fix by
+  ironboy1 (Issue #45)
+- Supplies that only report that some is left are no longer shown as 50 %, but as
+  unknown. Taken from the
+  [fork by tritanium73](https://github.com/tritanium73/snmp_printer)
+- A printer that is already configured can no longer be added again by hand, also
+  based on the fork by tritanium73. If the serial number is already known, the
+  message is now "already configured" instead of "failed to connect"
 
 ### Changed
 - `pysnmp` is no longer pinned to one version, so it can follow the version that

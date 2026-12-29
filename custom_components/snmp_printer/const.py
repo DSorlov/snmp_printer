@@ -108,7 +108,7 @@ PRINTER_STATUS = {
     2: "unknown",
     3: "idle",
     4: "printing",
-    5: "warmup",
+    5: "warming_up",
 }
 
 # Printer detector status mapping

@@ -89,6 +89,7 @@
           "idle": "Idle",
           "printing": "Printing",
           "warming_up": "Warming up",
+          "other": "Other",
           "offline": "Offline (cached data)",
           "unknown": "Unknown"
         }

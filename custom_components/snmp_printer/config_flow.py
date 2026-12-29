@@ -288,6 +288,14 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
 
         if user_input is not None:
+            # Printers without a serial number have no unique ID to compare
+            self._async_abort_entries_match(
+                {
+                    CONF_HOST: user_input[CONF_HOST],
+                    CONF_PORT: user_input.get(CONF_PORT, DEFAULT_PORT),
+                }
+            )
+
             # Create SNMP client and test connection
             client = SNMPClient(
                 host=user_input[CONF_HOST],
@@ -309,7 +317,8 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 # Use serial number as unique ID, fallback to host
                 unique_id = device_info.get("serial_number", user_input[CONF_HOST])
 
-                await self.async_set_unique_id(unique_id)
+                # A pending discovery must not block the manual setup
+                await self.async_set_unique_id(unique_id, raise_on_progress=False)
                 self._abort_if_unique_id_configured()
 
                 # Extract model name from description for better title
@@ -351,6 +360,8 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     },
                 )
 
+            except AbortFlow:
+                raise
             except Exception:  # pylint: disable=broad-except
                 _LOGGER.exception("Error connecting to printer")
                 errors["base"] = "cannot_connect"

@@ -89,6 +89,7 @@
           "idle": "Inaktiv",
           "printing": "Udskriver",
           "warming_up": "Varmer op",
+          "other": "Andet",
           "offline": "Offline (cachede data)",
           "unknown": "Ukendt"
         }

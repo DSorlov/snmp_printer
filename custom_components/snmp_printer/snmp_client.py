@@ -446,7 +446,7 @@ class SNMPClient:
 
         return {
             "state": PRINTER_STATUS.get(
-                int(device_state) if device_state else 1, "unknown"
+                int(device_state) if device_state else 2, "unknown"
             ),
             "errors": await self._get_oid(OID_DEVICE_ERRORS),
             "serial_number": serial,
@@ -471,14 +471,10 @@ class SNMPClient:
             max_capacity = int(max_capacities.get(index, -2))
             level = int(levels.get(index, -2))
 
-            # Calculate percentage if capacity is known
+            # Negative levels are no amounts: -2 is unknown, -3 means some is left
             percentage = None
             if max_capacity > 0 and level >= 0:
                 percentage = int((level / max_capacity) * 100)
-            elif level == -2:  # Unknown
-                percentage = None
-            elif level == -3:  # At least one supply is at some level
-                percentage = 50
 
             # Extract color from description
             description = descriptions[index]

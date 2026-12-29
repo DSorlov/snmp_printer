@@ -141,7 +141,7 @@ class ConfigFlowTest(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(patcher.stop)
         config_flow.SNMPPrinterConfigFlow._discovered_hosts.clear()
         self.flow = config_flow.SNMPPrinterConfigFlow()
-        self.flow._async_current_entries = lambda: []
+        self.flow._async_current_entries = lambda include_ignore=None: []
         self.info = {}
         self.error = None
 

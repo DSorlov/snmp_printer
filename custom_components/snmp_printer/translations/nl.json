@@ -89,6 +89,7 @@
           "idle": "Inactief",
           "printing": "Afdrukken",
           "warming_up": "Opwarmen",
+          "other": "Overig",
           "offline": "Offline (gecachte gegevens)",
           "unknown": "Onbekend"
         }

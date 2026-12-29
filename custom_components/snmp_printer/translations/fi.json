@@ -89,6 +89,7 @@
           "idle": "Käyttämätön",
           "printing": "Tulostaa",
           "warming_up": "Lämpenee",
+          "other": "Muu",
           "offline": "Offline (välimuistissa olevat tiedot)",
           "unknown": "Tuntematon"
         }
