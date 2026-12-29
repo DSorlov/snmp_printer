@@ -93,6 +93,23 @@ class PrinterMibTest(unittest.IsolatedAsyncioTestCase):
             with self.subTest(covers=covers), self.walk({COVER_STATUS: covers}):
                 self.assertEqual(await self.client.get_cover_status(), expected)
 
+    async def test_supply_colors(self):
+        for description, expected in (
+            ("Cyan Ink", "Cyan"),
+            ("Light Cyan Ink", "Light Cyan"),
+            ("LightCyan Ink", "Light Cyan"),
+            ("Magenta Ink", "Magenta"),
+            ("Light Magenta Ink", "Light Magenta"),
+            ("LightMagenta Ink", "Light Magenta"),
+            ("Yellow Ink", "Yellow"),
+        ):
+            with (
+                self.subTest(description=description),
+                self.walk({f"{SUPPLIES}.6.1": {"1": description}}),
+            ):
+                supplies = await self.client.get_supplies()
+                self.assertEqual(supplies[0]["color"], expected)
+
 
 if __name__ == "__main__":
     unittest.main()

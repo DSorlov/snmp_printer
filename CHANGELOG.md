@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A printer that is already configured can no longer be added again by hand, also
   based on the fork by tritanium73. If the serial number is already known, the
   message is now "already configured" instead of "failed to connect"
+- Light cyan and light magenta supplies are no longer reported as cyan and magenta
+  (upstream issue #37, fix by Steven D from upstream pull request #41)
 - Toner and drums of the same color no longer share one name. They are now called,
   for example, "Cyan toner" and "Cyan drum". The transfer unit, fuser and waste
   toner box got translated names. If a name would not be unique, the description
