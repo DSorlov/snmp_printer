@@ -10,6 +10,7 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from pysnmp.error import PySnmpError
 from pysnmp.hlapi.v3arch.asyncio import (
     CommunityData,
     ContextData,
@@ -27,6 +28,7 @@ from pysnmp.hlapi.v3arch.asyncio import (
     usmHMACSHAAuthProtocol,
 )
 from pysnmp.hlapi.varbinds import CommandGeneratorVarBinds
+from pysnmp.proto.errind import OidNotIncreasing
 from pysnmp.proto.rfc1902 import OctetString
 
 from .const import (
@@ -59,7 +61,6 @@ from .const import (
     PRINTER_STATUS,
     SUPPLY_CLASS,
     SUPPLY_TYPE,
-    UNSUPPORTED_OID_ERRORS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -121,7 +122,7 @@ class SNMPClient:
         self.priv_key = priv_key
         self.timeout = timeout
         self.retries = retries
-        self._quiet = quiet
+        self.quiet = quiet
 
         self._engine = None  # Will be created on first use
         self._transport = None  # Will be created async
@@ -180,8 +181,8 @@ class SNMPClient:
         current_time = time.time()
         self._consecutive_failures += 1
 
-        # During scans most hosts are unreachable, so keep the log quiet.
-        if self._quiet:
+        # Used where unreachable hosts are expected or reported elsewhere
+        if self.quiet:
             self._connection_state = "offline"
             _LOGGER.debug("Printer %s: %s", self.host, error_message)
             return
@@ -226,6 +227,11 @@ class SNMPClient:
                 self._consecutive_failures,
             )
 
+    @property
+    def is_online(self) -> bool:
+        """Return True if the printer answered the last request."""
+        return self._connection_state == "online"
+
     def _mark_connection_success(self) -> None:
         """Mark a successful connection to reset error tracking."""
         if self._connection_state == "offline":
@@ -244,11 +250,15 @@ class SNMPClient:
                 loop = asyncio.get_running_loop()
                 self._engine = await loop.run_in_executor(None, self._create_engine)
             if self._transport is None:
-                self._transport = await UdpTransportTarget.create(
-                    (self.host, self.port),
-                    timeout=self.timeout,
-                    retries=self.retries,
-                )
+                try:
+                    self._transport = await UdpTransportTarget.create(
+                        (self.host, self.port),
+                        timeout=self.timeout,
+                        retries=self.retries,
+                    )
+                except PySnmpError as err:  # For example an unknown host name
+                    self._handle_snmp_error(str(err))
+                    raise ConnectionError(str(err)) from err
 
     def _get_auth_data(self):
         """Get authentication data based on SNMP version."""
@@ -303,21 +313,14 @@ class SNMPClient:
             self._handle_snmp_error(f"SNMP error: {errorIndication}")
             return None
         elif errorStatus:
-            error_name = errorStatus.prettyPrint()
-            # noSuchName/noSuchObject/noSuchInstance mean the printer simply does
-            # not expose this OID. That is not a connection failure, so log it at
-            # debug level instead of spamming the error log (issue #14).
-            if error_name in UNSUPPORTED_OID_ERRORS:
-                self._mark_connection_success()
-                _LOGGER.debug(
-                    "Printer %s: OID %s not supported (%s)",
-                    self.host,
-                    oid,
-                    error_name,
-                )
-                return None
-            self._handle_snmp_error(
-                f"SNMP error: {error_name} at {errorIndex and varBinds[int(errorIndex) - 1][0] or '?'}"
+            # The printer answered, it only has no value for this OID. That is not
+            # a connection failure and must not spam the error log (issue #14).
+            self._mark_connection_success()
+            _LOGGER.debug(
+                "Printer %s: OID %s not available (%s)",
+                self.host,
+                oid,
+                errorStatus.prettyPrint(),
             )
             return None
 
@@ -358,24 +361,19 @@ class SNMPClient:
             ObjectType(ObjectIdentity(oid)),
             lexicographicMode=False,
         ):
-            if errorIndication:
+            # Newer pysnmp versions end the walk with this error if a printer
+            # returns its values out of order. The values so far are valid.
+            if errorIndication and not isinstance(errorIndication, OidNotIncreasing):
                 self._handle_snmp_error(f"SNMP walk error: {errorIndication}")
                 break
             elif errorStatus:
-                error_name = errorStatus.prettyPrint()
-                # Unsupported OID subtrees are expected on many printers and
-                # should not be logged as connection errors (issue #14).
-                if error_name in UNSUPPORTED_OID_ERRORS:
-                    self._mark_connection_success()
-                    _LOGGER.debug(
-                        "Printer %s: OID subtree %s not supported (%s)",
-                        self.host,
-                        oid,
-                        error_name,
-                    )
-                    break
-                self._handle_snmp_error(
-                    f"SNMP walk error: {error_name} at {errorIndex and varBinds[int(errorIndex) - 1][0] or '?'}"
+                # The printer answered, so this is no connection error (issue #14)
+                self._mark_connection_success()
+                _LOGGER.debug(
+                    "Printer %s: OID subtree %s not available (%s)",
+                    self.host,
+                    oid,
+                    errorStatus.prettyPrint(),
                 )
                 break
             else:
@@ -414,9 +412,16 @@ class SNMPClient:
             return False
 
     async def get_system_info(self) -> dict[str, Any]:
-        """Get system information."""
+        """Get system information.
+
+        Raises ConnectionError if the printer does not answer the first request,
+        so that callers do not wait for the timeout of all other requests.
+        """
+        description = await self._get_oid(OID_SYSTEM_DESCRIPTION)
+        if not self.is_online:
+            raise ConnectionError(f"No response from printer {self.host}")
         return {
-            "description": await self._get_oid(OID_SYSTEM_DESCRIPTION),
+            "description": description,
             "name": await self._get_oid(OID_SYSTEM_NAME),
             "contact": await self._get_oid(OID_SYSTEM_CONTACT),
             "location": await self._get_oid(OID_SYSTEM_LOCATION),

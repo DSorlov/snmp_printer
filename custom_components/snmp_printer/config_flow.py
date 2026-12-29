@@ -679,11 +679,11 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         self._data = {}
 
     async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
+        self,
+        user_input: dict[str, Any] | None = None,
+        errors: dict[str, str] | None = None,
     ) -> FlowResult:
         """Manage the options - first step with connection settings."""
-        errors = {}
-
         if user_input is not None:
             # Store the connection settings
             self._data.update(user_input)
@@ -792,8 +792,6 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Test connection and save settings."""
-        errors = {}
-
         # Build full config from stored data
         snmp_version = self._data.get(CONF_SNMP_VERSION)
 
@@ -833,10 +831,9 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
 
         except Exception:  # pylint: disable=broad-except
             _LOGGER.exception("Error connecting to printer with new settings")
-            errors["base"] = "cannot_connect"
 
             # Go back to init step
             self._data = {}
-            return await self.async_step_init(user_input={})
+            return await self.async_step_init(errors={"base": "cannot_connect"})
         finally:
             client.close()

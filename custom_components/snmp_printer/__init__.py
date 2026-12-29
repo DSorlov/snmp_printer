@@ -10,7 +10,6 @@ from datetime import datetime, timedelta
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -119,6 +118,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Load cached data
     cached_data = await store.async_load() or {}
+    # Older versions also saved the empty values of a printer that was off
+    old_data = cached_data.get("data", {})
+    if not (old_data.get("supplies") or old_data.get("info", {}).get("description")):
+        cached_data = {}
 
     # Device naming preference (issue #19). Reverse DNS results are cached so we
     # don't perform a lookup on every poll.
@@ -156,55 +159,43 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 "input_trays": await snmp_client.get_input_trays(),
                 "display_text": await snmp_client.get_display_text(),
                 "errors": await snmp_client.get_printer_errors(),
-                "web_interface_available": await check_web_interface(
-                    entry.data[CONF_HOST], hass
-                ),
             }
+            # Do not keep incomplete data if the printer was switched off meanwhile.
+            # Ask again, because some printers never answer certain requests.
+            if not snmp_client.is_online:
+                await snmp_client.get_description()
+                if not snmp_client.is_online:
+                    raise ConnectionError("Printer stopped responding")
+            data["web_interface_available"] = await check_web_interface(
+                entry.data[CONF_HOST], hass
+            )
 
             # Save successful data to cache with timestamp
-            cache_data = {
-                "data": data,
-                "timestamp": datetime.now().isoformat(),
-                "host": entry.data[CONF_HOST],
-            }
-            await store.async_save(cache_data)
+            cached_data.update(
+                data=data,
+                timestamp=datetime.now().isoformat(),
+                host=entry.data[CONF_HOST],
+            )
+            await store.async_save(cached_data)
 
             # Mark as online
             data["is_online"] = True
 
             return data
         except Exception as err:
-            # Check if this is a connection-related error
-            error_msg = str(err).lower()
-            is_connection_error = any(
-                keyword in error_msg
-                for keyword in [
-                    "timeout",
-                    "unreachable",
-                    "no route",
-                    "connection",
-                    "network",
-                    "host",
-                    "refused",
-                    "failed",
-                    "no response",
-                ]
-            )
-
-            # If we have cached data and this is a connection issue, return cached data
-            if cached_data.get("data") and is_connection_error:
-                _LOGGER.warning(
+            # Without a connection, show the last known values
+            if cached_data and isinstance(err, OSError):
+                _LOGGER.debug(
                     "Printer %s is offline (%s), using cached data from %s",
                     entry.data[CONF_HOST],
                     err,
-                    cached_data.get("timestamp", "unknown"),
+                    cached_data["timestamp"],
                 )
-
-                cached_printer_data = cached_data["data"].copy()
-                cached_printer_data["is_online"] = False
-                cached_printer_data["offline_since"] = cached_data.get("timestamp")
-
-                return cached_printer_data
+                return {
+                    **cached_data["data"],
+                    "is_online": False,
+                    "offline_since": cached_data["timestamp"],
+                }
 
             # For other errors or when we don't have cached data, re-raise the error
             raise UpdateFailed(f"Error fetching printer data: {err}") from err
@@ -212,14 +203,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = DataUpdateCoordinator(
         hass,
         _LOGGER,
+        config_entry=entry,
         name=f"snmp_printer_{entry.data[CONF_HOST]}",
         update_method=async_update_data,
         update_interval=timedelta(seconds=update_interval),
     )
 
-    # Fetch initial data (non-blocking, allows offline printers to complete setup)
-    # This prevents blocking Home Assistant boot when printer is unreachable
-    await coordinator.async_refresh()
+    # An offline printer is set up with its cached data. Without any, Home Assistant
+    # tries again in the background, so it never delays the start (issue #42).
+    # It also logs that, so the client does not repeat it with every retry.
+    snmp_client.quiet = not cached_data
+    await coordinator.async_config_entry_first_refresh()
+    snmp_client.quiet = False
 
     # Store coordinator, client, and storage
     hass.data[DOMAIN][entry.entry_id] = {

@@ -126,8 +126,8 @@ class PrinterSensorBase(CoordinatorEntity, SensorEntity):
         status = data.get("status", {}) if data else {}
 
         # Extract manufacturer and model from description
-        description = info.get("description", "")
-        location = info.get("location", "")
+        description = info.get("description") or ""
+        location = info.get("location") or ""
 
         # Try to get model name from description PID field
         model = "Unknown Printer"

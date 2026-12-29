@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   checks, and when a printer is unloaded. Before, each one kept a socket and a
   timer running until Home Assistant was restarted, so CPU and memory usage grew
   steadily (Issue #43)
+- A printer that is off is now recognized as offline: the status is `offline` and the
+  last known values stay. Before, they were replaced by empty ones
+- Home Assistant no longer waits for minutes at startup while a printer is off
+  (Issue #42, approach based on upstream pull request #47 by Marcin Bielecki)
+- A printer that returns an error for a single value is no longer treated as offline
+- Setup and options now report "failed to connect" if the printer does not answer.
+  The options dialog no longer hangs in this case
 - Supply type and class were read from each other's OID (Issue #36). The `type`
   attribute of supply sensors now shows the real type, for example `opc` instead
   of `toner` for a drum. Check automations that use this attribute.
