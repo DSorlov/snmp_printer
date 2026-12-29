@@ -1,13 +1,14 @@
 {
   "domain": "snmp_printer",
   "name": "SNMP Printer",
+  "categories": ["computers_network"],
   "codeowners": ["@dsorlov"],
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/dsorlov/snmp_printer",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/dsorlov/snmp_printer/issues",
-  "requirements": ["pysnmp==7.1.27"],
+  "requirements": ["pysnmp>=7.1.27"],
   "version": "1.3.0",
   "zeroconf": [
     "_printer._tcp.local.",

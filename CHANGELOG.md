@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   timer running until Home Assistant was restarted, so CPU and memory usage grew
   steadily (Issue #43)
 
+### Changed
+- `pysnmp` is no longer pinned to one version, so it can follow the version that
+  Home Assistant uses.
+
 ## [1.3.0] - 2026-07-15
 
 ### Added
