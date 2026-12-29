@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the printer is used. Existing entity IDs do not change
 
 ### Changed
+- OKI printers: the transfer unit and fuser now show how much is left. These
+  printers count the used pages up, so a nearly new unit was shown as almost empty.
+  The history of these sensors has a jump at the update.
 - `pysnmp` is no longer pinned to one version, so it can follow the version that
   Home Assistant uses.
 - Home Assistant 2025.2 is now stated as the minimum version. Older versions could

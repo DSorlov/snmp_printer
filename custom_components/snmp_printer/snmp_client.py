@@ -470,6 +470,19 @@ class SNMPClient:
             supply_class = int(classes.get(index, 1))
             max_capacity = int(max_capacities.get(index, -2))
             level = int(levels.get(index, -2))
+            description = descriptions[index]
+            description_lower = description.lower()
+
+            # OKI counts the pages of these units up and gives them the class
+            # "other" instead of "consumed". Convert them to what is left.
+            if (
+                max_capacity > 0
+                and level >= 0
+                and "oki data" in description_lower
+                and SUPPLY_TYPE.get(supply_type) in ("transferUnit", "fuser")
+                and SUPPLY_CLASS.get(supply_class) == "other"
+            ):
+                level = max(max_capacity - level, 0)
 
             # Negative levels are no amounts: -2 is unknown, -3 means some is left
             percentage = None
@@ -477,9 +490,7 @@ class SNMPClient:
                 percentage = int((level / max_capacity) * 100)
 
             # Extract color from description
-            description = descriptions[index]
             color = "Unknown"
-            description_lower = description.lower()
 
             # Log the description for debugging color extraction
             _LOGGER.debug(

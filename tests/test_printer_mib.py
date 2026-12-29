@@ -44,6 +44,43 @@ class PrinterMibTest(unittest.IsolatedAsyncioTestCase):
                 supplies = await self.client.get_supplies()
                 self.assertEqual(supplies[0]["percentage"], expected)
 
+    async def test_oki_units_count_up(self):
+        for name, kind, supply_class, level, expected in (
+            ("Fuser Unit OKI DATA CORP", "15", "1", "15000", 75),
+            ("Belt Unit OKI DATA CORP", "20", "1", "0", 100),
+            ("Belt Unit OKI DATA CORP", "20", "1", "70000", 0),
+            ("Belt Unit OKI DATA CORP", "20", "1", "-2", None),
+            ("Fuser Unit OKI DATA CORP", "15", "3", "15000", 25),
+            ("Image Drum Unit OKI DATA CORP", "9", "3", "15000", 25),
+            ("Fuser Unit", "15", "1", "15000", 25),
+        ):
+            tables = {
+                f"{SUPPLIES}.6.1": {"1": name},
+                f"{SUPPLIES}.5.1": {"1": kind},
+                f"{SUPPLIES}.4.1": {"1": supply_class},
+                f"{SUPPLIES}.8.1": {"1": "60000"},
+                f"{SUPPLIES}.9.1": {"1": level},
+            }
+            with (
+                self.subTest(name=name, supply_class=supply_class, level=level),
+                self.walk(tables),
+            ):
+                supplies = await self.client.get_supplies()
+                self.assertEqual(supplies[0]["percentage"], expected)
+
+    async def test_oki_unit_with_unknown_capacity(self):
+        tables = {
+            f"{SUPPLIES}.6.1": {"1": "Fuser Unit OKI DATA CORP"},
+            f"{SUPPLIES}.5.1": {"1": "15"},
+            f"{SUPPLIES}.4.1": {"1": "1"},
+            f"{SUPPLIES}.8.1": {"1": "-2"},
+            f"{SUPPLIES}.9.1": {"1": "15000"},
+        }
+        with self.walk(tables):
+            supplies = await self.client.get_supplies()
+        self.assertEqual(supplies[0]["level"], 15000)
+        self.assertIsNone(supplies[0]["percentage"])
+
     async def test_cover_status(self):
         for covers, expected in (
             ({}, "unknown"),
