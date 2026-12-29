@@ -130,6 +130,39 @@
       "gray": {
         "name": "Gris"
       },
+      "toner_black": {
+        "name": "Toner noir"
+      },
+      "toner_cyan": {
+        "name": "Toner cyan"
+      },
+      "toner_magenta": {
+        "name": "Toner magenta"
+      },
+      "toner_yellow": {
+        "name": "Toner jaune"
+      },
+      "drum_black": {
+        "name": "Tambour noir"
+      },
+      "drum_cyan": {
+        "name": "Tambour cyan"
+      },
+      "drum_magenta": {
+        "name": "Tambour magenta"
+      },
+      "drum_yellow": {
+        "name": "Tambour jaune"
+      },
+      "transfer_unit": {
+        "name": "Unité de transfert"
+      },
+      "fuser": {
+        "name": "Unité de fusion"
+      },
+      "waste_toner": {
+        "name": "Bac de toner usagé"
+      },
       "tray_1": {
         "name": "Bac 1"
       },

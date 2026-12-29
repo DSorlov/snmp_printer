@@ -130,6 +130,39 @@
       "gray": {
         "name": "Grau"
       },
+      "toner_black": {
+        "name": "Toner Schwarz"
+      },
+      "toner_cyan": {
+        "name": "Toner Cyan"
+      },
+      "toner_magenta": {
+        "name": "Toner Magenta"
+      },
+      "toner_yellow": {
+        "name": "Toner Gelb"
+      },
+      "drum_black": {
+        "name": "Trommel Schwarz"
+      },
+      "drum_cyan": {
+        "name": "Trommel Cyan"
+      },
+      "drum_magenta": {
+        "name": "Trommel Magenta"
+      },
+      "drum_yellow": {
+        "name": "Trommel Gelb"
+      },
+      "transfer_unit": {
+        "name": "Transfereinheit"
+      },
+      "fuser": {
+        "name": "Fixiereinheit"
+      },
+      "waste_toner": {
+        "name": "Resttonerbehälter"
+      },
       "tray_1": {
         "name": "Fach 1"
       },

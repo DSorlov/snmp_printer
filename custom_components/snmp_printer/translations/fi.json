@@ -130,6 +130,39 @@
       "gray": {
         "name": "Harmaa"
       },
+      "toner_black": {
+        "name": "Väriaine, musta"
+      },
+      "toner_cyan": {
+        "name": "Väriaine, syaani"
+      },
+      "toner_magenta": {
+        "name": "Väriaine, magenta"
+      },
+      "toner_yellow": {
+        "name": "Väriaine, keltainen"
+      },
+      "drum_black": {
+        "name": "Rumpu, musta"
+      },
+      "drum_cyan": {
+        "name": "Rumpu, syaani"
+      },
+      "drum_magenta": {
+        "name": "Rumpu, magenta"
+      },
+      "drum_yellow": {
+        "name": "Rumpu, keltainen"
+      },
+      "transfer_unit": {
+        "name": "Siirtoyksikkö"
+      },
+      "fuser": {
+        "name": "Kiinnitysyksikkö"
+      },
+      "waste_toner": {
+        "name": "Hukkavärisäiliö"
+      },
       "tray_1": {
         "name": "Lokero 1"
       },

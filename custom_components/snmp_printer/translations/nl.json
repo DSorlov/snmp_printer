@@ -130,6 +130,39 @@
       "gray": {
         "name": "Grijs"
       },
+      "toner_black": {
+        "name": "Toner zwart"
+      },
+      "toner_cyan": {
+        "name": "Toner cyaan"
+      },
+      "toner_magenta": {
+        "name": "Toner magenta"
+      },
+      "toner_yellow": {
+        "name": "Toner geel"
+      },
+      "drum_black": {
+        "name": "Drum zwart"
+      },
+      "drum_cyan": {
+        "name": "Drum cyaan"
+      },
+      "drum_magenta": {
+        "name": "Drum magenta"
+      },
+      "drum_yellow": {
+        "name": "Drum geel"
+      },
+      "transfer_unit": {
+        "name": "Transfereenheid"
+      },
+      "fuser": {
+        "name": "Fixeereenheid"
+      },
+      "waste_toner": {
+        "name": "Resttonerbak"
+      },
       "tray_1": {
         "name": "Lade 1"
       },

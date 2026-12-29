@@ -25,6 +25,34 @@ from .const import DOMAIN, PRINTER_STATUS
 
 _LOGGER = logging.getLogger(__name__)
 
+# Supplies a printer usually has only once
+_SINGLE_SUPPLIES = {
+    "transferUnit": "transfer_unit",
+    "fuser": "fuser",
+    "wasteToner": "waste_toner",
+}
+# Supplies a color printer has once per color
+_COLORED_SUPPLIES = {"toner": "toner", "tonerCartridge": "toner", "opc": "drum"}
+_COLORED_SUPPLY_COLORS = {"black", "cyan", "magenta", "yellow"}
+# Supplies that are named by their color only
+_COLOR_ONLY_SUPPLIES = {"ink", "inkCartridge", "other", "unknown"}
+
+
+def _supply_key(supply: dict[str, Any]) -> str | None:
+    """Return the translation key of a supply, or None if there is none."""
+    supply_type = supply.get("type")
+    if key := _SINGLE_SUPPLIES.get(supply_type):
+        return key
+
+    color = supply.get("color", "Unknown").lower().replace(" ", "_")
+    if color == "unknown":
+        return None
+    if supply_type in _COLOR_ONLY_SUPPLIES:
+        return color
+    if color in _COLORED_SUPPLY_COLORS and supply_type in _COLORED_SUPPLIES:
+        return f"{_COLORED_SUPPLIES[supply_type]}_{color}"
+    return None
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -327,13 +355,12 @@ class PrinterSupplySensor(PrinterSensorBase):
         super().__init__(coordinator, entry)
         self._supply = supply
 
-        # Set translation key based on color (lowercase with underscores)
-        color = supply.get("color", "")
-        if color and color != "Unknown":
-            color_key = color.lower().replace(" ", "_")
-            self._attr_translation_key = color_key
+        # Use the description if the translated name is missing or not unique
+        key = _supply_key(supply)
+        keys = [_supply_key(other) for other in coordinator.data["supplies"]]
+        if key and keys.count(key) == 1:
+            self._attr_translation_key = key
         else:
-            # Fallback to description for non-standard supplies
             self._attr_name = supply.get("description", "Supply")
 
         unique_id = (
@@ -347,28 +374,15 @@ class PrinterSupplySensor(PrinterSensorBase):
         self._attr_native_unit_of_measurement = PERCENTAGE
         self._attr_state_class = SensorStateClass.MEASUREMENT
 
-        # Set icon based on color - use droplets for all ink/toner
-        if color in [
-            "Black",
-            "Cyan",
-            "Magenta",
-            "Yellow",
-            "Gray",
-            "Grey",
-            "Light Cyan",
-            "Light Magenta",
-            "Photo",
-        ]:
+        # Use droplets for all ink/toner
+        color = supply.get("color", "Unknown")
+        supply_type = supply.get("type", "").lower()
+        if supply_type == "opc":
+            self._attr_icon = "mdi:circle-outline"
+        elif color != "Unknown" or "toner" in supply_type or "ink" in supply_type:
             self._attr_icon = "mdi:water"
         else:
-            # For unknown colors, check supply type
-            supply_type = supply.get("type", "").lower()
-            if "toner" in supply_type or "ink" in supply_type:
-                self._attr_icon = "mdi:water"
-            elif supply_type == "opc":
-                self._attr_icon = "mdi:circle-outline"
-            else:
-                self._attr_icon = "mdi:package-variant"
+            self._attr_icon = "mdi:package-variant"
 
     @property
     def entity_registry_enabled_default(self) -> bool:

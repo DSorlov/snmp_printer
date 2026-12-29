@@ -130,6 +130,39 @@
       "gray": {
         "name": "Grå"
       },
+      "toner_black": {
+        "name": "Toner svart"
+      },
+      "toner_cyan": {
+        "name": "Toner cyan"
+      },
+      "toner_magenta": {
+        "name": "Toner magenta"
+      },
+      "toner_yellow": {
+        "name": "Toner gul"
+      },
+      "drum_black": {
+        "name": "Trumma svart"
+      },
+      "drum_cyan": {
+        "name": "Trumma cyan"
+      },
+      "drum_magenta": {
+        "name": "Trumma magenta"
+      },
+      "drum_yellow": {
+        "name": "Trumma gul"
+      },
+      "transfer_unit": {
+        "name": "Överföringsenhet"
+      },
+      "fuser": {
+        "name": "Fixeringsenhet"
+      },
+      "waste_toner": {
+        "name": "Resttonerbehållare"
+      },
       "tray_1": {
         "name": "Fack 1"
       },

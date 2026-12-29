@@ -130,6 +130,39 @@
       "gray": {
         "name": "Gris"
       },
+      "toner_black": {
+        "name": "Tóner negro"
+      },
+      "toner_cyan": {
+        "name": "Tóner cian"
+      },
+      "toner_magenta": {
+        "name": "Tóner magenta"
+      },
+      "toner_yellow": {
+        "name": "Tóner amarillo"
+      },
+      "drum_black": {
+        "name": "Tambor negro"
+      },
+      "drum_cyan": {
+        "name": "Tambor cian"
+      },
+      "drum_magenta": {
+        "name": "Tambor magenta"
+      },
+      "drum_yellow": {
+        "name": "Tambor amarillo"
+      },
+      "transfer_unit": {
+        "name": "Unidad de transferencia"
+      },
+      "fuser": {
+        "name": "Unidad de fusión"
+      },
+      "waste_toner": {
+        "name": "Contenedor de tóner residual"
+      },
       "tray_1": {
         "name": "Bandeja 1"
       },

@@ -130,6 +130,39 @@
       "gray": {
         "name": "Grå"
       },
+      "toner_black": {
+        "name": "Toner sort"
+      },
+      "toner_cyan": {
+        "name": "Toner cyan"
+      },
+      "toner_magenta": {
+        "name": "Toner magenta"
+      },
+      "toner_yellow": {
+        "name": "Toner gul"
+      },
+      "drum_black": {
+        "name": "Tromle sort"
+      },
+      "drum_cyan": {
+        "name": "Tromle cyan"
+      },
+      "drum_magenta": {
+        "name": "Tromle magenta"
+      },
+      "drum_yellow": {
+        "name": "Tromle gul"
+      },
+      "transfer_unit": {
+        "name": "Overføringsenhed"
+      },
+      "fuser": {
+        "name": "Fikseringsenhed"
+      },
+      "waste_toner": {
+        "name": "Resttonerbeholder"
+      },
       "tray_1": {
         "name": "Bakke 1"
       },
