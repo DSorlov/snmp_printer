@@ -26,6 +26,7 @@ from pysnmp.hlapi.v3arch.asyncio import (
     usmHMACMD5AuthProtocol,
     usmHMACSHAAuthProtocol,
 )
+from pysnmp.hlapi.varbinds import CommandGeneratorVarBinds
 from pysnmp.proto.rfc1902 import OctetString
 
 from .const import (
@@ -126,6 +127,7 @@ class SNMPClient:
         self._transport = None  # Will be created async
         self._active_requests = 0
         self._closed = False
+        self._init_lock = asyncio.Lock()
         self._auth_data = self._get_auth_data()
 
         # Connection state tracking for better error logging
@@ -134,10 +136,27 @@ class SNMPClient:
         self._consecutive_failures = 0
 
     def _create_engine(self):
-        """Create SNMP engine (blocking operation)."""
-        if self._engine is None:
-            self._engine = SnmpEngine()
-        return self._engine
+        """Prepare both lazy MIB builders in the executor, before network I/O."""
+        engine = SnmpEngine()
+        # Engine construction alone does not load the modules used when a
+        # command is configured or a reply is received (PySNMP 7.1.27).
+        engine.get_mib_builder().load_modules(
+            "PYSNMP-SOURCE-MIB",
+            "SNMPv2-TM",
+            "TRANSPORT-ADDRESS-MIB",
+            "__SNMPv2-MIB",
+            "__SNMP-MPD-MIB",
+            "__SNMP-TARGET-MIB",
+            "__SNMP-USER-BASED-SM-MIB",
+            "__SNMP-VIEW-BASED-ACM-MIB",
+            "__PYSNMP-USM-MIB",
+        )
+        # The high-level API keeps a separate MIB view in engine.cache.
+        # Resolve one numeric OID here to initialize it off the event loop.
+        CommandGeneratorVarBinds().make_varbinds(
+            engine.cache, (ObjectType(ObjectIdentity(OID_SYSTEM_DESCRIPTION)),)
+        )
+        return engine
 
     def close(self) -> None:
         """Release the SNMP engine, its socket and its timer task.
@@ -220,17 +239,16 @@ class SNMPClient:
 
     async def _ensure_transport(self):
         """Ensure transport and engine are created (async operation)."""
-        if self._engine is None:
-            # SnmpEngine() performs blocking filesystem I/O (loading MIBs), so
-            # build it in an executor to avoid blocking the event loop (issue #20).
-            loop = asyncio.get_running_loop()
-            self._engine = await loop.run_in_executor(None, SnmpEngine)
-        if self._transport is None:
-            self._transport = await UdpTransportTarget.create(
-                (self.host, self.port),
-                timeout=self.timeout,
-                retries=self.retries,
-            )
+        async with self._init_lock:
+            if self._engine is None:
+                loop = asyncio.get_running_loop()
+                self._engine = await loop.run_in_executor(None, self._create_engine)
+            if self._transport is None:
+                self._transport = await UdpTransportTarget.create(
+                    (self.host, self.port),
+                    timeout=self.timeout,
+                    retries=self.retries,
+                )
 
     def _get_auth_data(self):
         """Get authentication data based on SNMP version."""
