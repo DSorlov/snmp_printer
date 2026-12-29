@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Home Assistant uses.
 - Home Assistant 2025.2 is now stated as the minimum version. Older versions could
   not open the configuration dialog before either.
+- The documentation and issue links in Home Assistant now lead to this fork.
 
 ## [1.3.0] - 2026-07-15
 
