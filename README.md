@@ -1,17 +1,19 @@
-![maintained](https://img.shields.io/maintenance/yes/2025.svg)
-[![hacs_badge](https://img.shields.io/badge/hacs-default-green.svg)](https://github.com/custom-components/hacs)
-[![ha_version](https://img.shields.io/badge/home%20assistant-2024.10%2B-green.svg)](https://www.home-assistant.io)
-![version](https://img.shields.io/badge/version-1.1.0-green.svg)
-![stability](https://img.shields.io/badge/stability-stable-green.svg)
-[![CI](https://github.com/DSorlov/snmp_printer/workflows/CI/badge.svg)](https://github.com/DSorlov/snmp_printer/actions/workflows/ci.yaml)
-[![hassfest](https://github.com/DSorlov/snmp_printer/workflows/Validate%20with%20hassfest/badge.svg)](https://github.com/DSorlov/snmp_printer/actions/workflows/hassfest.yaml)
-[![HACS](https://github.com/DSorlov/snmp_printer/workflows/HACS%20Validation/badge.svg)](https://github.com/DSorlov/snmp_printer/actions/workflows/hacs.yaml)
-[![maintainer](https://img.shields.io/badge/maintainer-dsorlov-blue.svg)](https://github.com/DSorlov)
+[![ha_version](https://img.shields.io/badge/home%20assistant-2025.2%2B-green.svg)](https://www.home-assistant.io)
+[![CI](https://github.com/vgropp/snmp_printer/actions/workflows/ci.yaml/badge.svg)](https://github.com/vgropp/snmp_printer/actions/workflows/ci.yaml)
+[![hassfest](https://github.com/vgropp/snmp_printer/actions/workflows/hassfest.yaml/badge.svg)](https://github.com/vgropp/snmp_printer/actions/workflows/hassfest.yaml)
+[![HACS](https://github.com/vgropp/snmp_printer/actions/workflows/hacs.yaml/badge.svg)](https://github.com/vgropp/snmp_printer/actions/workflows/hacs.yaml)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
 # SNMP Printer Integration for Home Assistant
 
 Are you tired of different printers and different integrations? I was, this is a one-to-rule-them-all integration for getting status about your printers. This integration supports automatic discovery and manual configuration of printers, providing detailed status information, supply levels, and automation capabilities.
+
+## About This Fork
+
+This is a fork of [dsorlov/snmp_printer](https://github.com/dsorlov/snmp_printer) by
+Daniel Sörlöv, who wrote the integration. It contains fixes that are not in the
+original yet, see the [changelog](CHANGELOG.md). Fixes are offered to the original
+project where possible.
 
 ## Features
 
@@ -37,19 +39,30 @@ For each configured printer, the integration creates:
 
 ## Installation
 
-### HACS (Recommended)
+Home Assistant 2025.2 or newer is required.
 
-1. Open HACS in Home Assistant
-2. Go to "Integrations"
-3. Click the "+" button
-4. Search for "SNMP Printer"
-5. Install the integration
-6. Restart Home Assistant
+### Marketplace (Recommended)
+
+Home Assistant 2026.11 and newer include HACS as the Marketplace:
+
+1. Go to **Settings** → **Marketplace**
+2. Select **Add from link** in the upper-right corner
+3. Enter `https://github.com/vgropp/snmp_printer` and select **Add**
+4. Open "SNMP Printer" in the list and install it
+5. Restart Home Assistant
+
+On older versions, add the same address in HACS under **Custom repositories** with
+the type "Integration".
+
+The original integration and this fork cannot be installed at the same time. The
+Marketplace only uninstalls an integration after its setup has been deleted, which
+also deletes its devices and entities. To keep them, replace the files manually.
 
 ### Manual Installation
 
-1. Download the latest release from [GitHub](https://github.com/dsorlov/snmp_printer/releases)
-2. Extract the `custom_components/snmp_printer` folder to your Home Assistant's `custom_components` directory
+1. Download the [current version](https://github.com/vgropp/snmp_printer/archive/refs/heads/main.zip)
+2. Copy the `custom_components/snmp_printer` folder to your Home Assistant's
+   `custom_components` directory and replace an existing one
 3. Restart Home Assistant
 
 ## Configuration
@@ -185,9 +198,9 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Support
 
-- :bug: [Report a Bug](https://github.com/dsorlov/snmp_printer/issues)
-- :bulb: [Request a Feature](https://github.com/dsorlov/snmp_printer/issues)
-- :book: [Documentation](https://github.com/dsorlov/snmp_printer)
+- :bug: [Report a Bug](https://github.com/vgropp/snmp_printer/issues)
+- :bulb: [Request a Feature](https://github.com/vgropp/snmp_printer/issues)
+- :book: [Documentation](https://github.com/vgropp/snmp_printer)
 
 ## Changelog
 

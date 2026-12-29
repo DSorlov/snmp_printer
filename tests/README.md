@@ -15,7 +15,7 @@ races and recovery after an initialization failure are covered as well.
 
 Discovery and device-info methods are loaded from their source with AST and
 executed against small test doubles. This keeps the suite runnable with the
-repository's Python 3.11/3.12/3.13 matrix without installing a particular HA
+repository's Python 3.13/3.14 matrix without installing a particular HA
 Core version. These checks cover known-host short-circuiting, new-device
 discovery, host updates after an IP change, normal `AbortFlow` propagation,
 real processing errors, and constructor-based `DeviceInfo` initialization.

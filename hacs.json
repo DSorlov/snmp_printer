@@ -1,6 +1,6 @@
 {
   "name": "SNMP Printer",
   "hacs": "1.6.0",
-  "homeassistant": "2023.9.0",
+  "homeassistant": "2025.2.0",
   "render_readme": true
 }

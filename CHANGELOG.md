@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `pysnmp` is no longer pinned to one version, so it can follow the version that
   Home Assistant uses.
+- Home Assistant 2025.2 is now stated as the minimum version. Older versions could
+  not open the configuration dialog before either.
 
 ## [1.3.0] - 2026-07-15
 
