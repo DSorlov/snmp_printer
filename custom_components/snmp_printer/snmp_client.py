@@ -543,16 +543,16 @@ class SNMPClient:
         return trays
 
     async def get_cover_status(self) -> str:
-        """Get cover status."""
-        status = await self._get_oid(OID_COVER_STATUS)
-        if status:
-            status_map = {
-                "3": "open",
-                "4": "closed",
-                "5": "interlock_open",
-                "6": "interlock_closed",
-            }
-            return status_map.get(status, "unknown")
+        """Get the status of all covers, reporting an open one first."""
+        states = set((await self._walk_oid(OID_COVER_STATUS)).values())
+        for value, status in (
+            ("3", "open"),
+            ("5", "interlock_open"),
+            ("4", "closed"),
+            ("6", "interlock_closed"),
+        ):
+            if value in states:
+                return status
         return "unknown"
 
     async def get_display_text(self) -> str | None:

@@ -71,13 +71,13 @@ OID_PAGE_COUNT: Final = "1.3.6.1.2.1.43.10.2.1.4.1.1"
 OID_MEMORY_SIZE: Final = "1.3.6.1.2.1.25.2.2.0"
 
 # Cover status
-OID_COVER_DESCRIPTION: Final = "1.3.6.1.2.1.43.6.1.1.3"
-OID_COVER_STATUS: Final = "1.3.6.1.2.1.43.6.1.1.4"
+OID_COVER_DESCRIPTION: Final = "1.3.6.1.2.1.43.6.1.1.2"
+OID_COVER_STATUS: Final = "1.3.6.1.2.1.43.6.1.1.3"
 
 # Marker (toner/ink) information - Base OIDs for walking
 OID_MARKER_SUPPLIES_DESCRIPTION: Final = "1.3.6.1.2.1.43.11.1.1.6.1"
-OID_MARKER_SUPPLIES_TYPE: Final = "1.3.6.1.2.1.43.11.1.1.4.1"
-OID_MARKER_SUPPLIES_CLASS: Final = "1.3.6.1.2.1.43.11.1.1.5.1"
+OID_MARKER_SUPPLIES_CLASS: Final = "1.3.6.1.2.1.43.11.1.1.4.1"
+OID_MARKER_SUPPLIES_TYPE: Final = "1.3.6.1.2.1.43.11.1.1.5.1"
 OID_MARKER_SUPPLIES_MAX_CAPACITY: Final = "1.3.6.1.2.1.43.11.1.1.8.1"
 OID_MARKER_SUPPLIES_LEVEL: Final = "1.3.6.1.2.1.43.11.1.1.9.1"
 OID_MARKER_SUPPLIES_UNIT: Final = "1.3.6.1.2.1.43.11.1.1.7.1"
@@ -161,8 +161,8 @@ SUPPLY_TYPE = {
 # Supply class mapping
 SUPPLY_CLASS = {
     1: "other",
-    2: "consumed",
-    3: "filled",
+    3: "consumed",
+    4: "filled",
 }
 
 # Color mapping for markers

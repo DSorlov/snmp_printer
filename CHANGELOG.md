@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   checks, and when a printer is unloaded. Before, each one kept a socket and a
   timer running until Home Assistant was restarted, so CPU and memory usage grew
   steadily (Issue #43)
+- Supply type and class were read from each other's OID (Issue #36). The `type`
+  attribute of supply sensors now shows the real type, for example `opc` instead
+  of `toner` for a drum. Check automations that use this attribute.
+- The cover status was always `unknown` because the wrong OID was read (see
+  Issue #14). With several covers, an open one is reported first. Existing
+  installations keep the sensor disabled until it is enabled by hand.
 
 ### Changed
 - `pysnmp` is no longer pinned to one version, so it can follow the version that

@@ -373,7 +373,7 @@ class PrinterSupplySensor(PrinterSensorBase):
             supply_type = supply.get("type", "").lower()
             if "toner" in supply_type or "ink" in supply_type:
                 self._attr_icon = "mdi:water"
-            elif "drum" in supply_type or "image" in supply_type:
+            elif supply_type == "opc":
                 self._attr_icon = "mdi:circle-outline"
             else:
                 self._attr_icon = "mdi:package-variant"
