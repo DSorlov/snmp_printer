@@ -105,6 +105,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         priv_protocol=entry.data.get("priv_protocol"),
         priv_key=entry.data.get("priv_key"),
     )
+    # Also called when the setup fails (issue #43)
+    entry.async_on_unload(snmp_client.close)
 
     # Get update interval from config or options
     update_interval = entry.options.get(
