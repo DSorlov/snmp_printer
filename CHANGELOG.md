@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The cover status was always `unknown` because the wrong OID was read (see
   Issue #14). With several covers, an open one is reported first. Existing
   installations keep the sensor disabled until it is enabled by hand.
+- Printers that are already configured are no longer probed again when they are
+  rediscovered, and SNMP MIB files are no longer loaded in the event loop
+  (upstream pull request #48 by Uwe Grimm)
 
 ### Changed
 - `pysnmp` is no longer pinned to one version, so it can follow the version that
