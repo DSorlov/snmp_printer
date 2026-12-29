@@ -596,11 +596,10 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_configured(updates={CONF_HOST: host})
 
             _LOGGER.info(
-                "Discovered printer: %s %s at %s (unique_id: %s)",
+                "Discovered printer: %s %s at %s",
                 manufacturer,
                 model,
                 host,
-                unique_id,
             )
 
             # Set the title in the context so it appears in the discovery card
