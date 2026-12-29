@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import logging
+from contextlib import closing
 from typing import Any
 
 import voluptuous as vol
@@ -204,18 +205,19 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     retries=0,
                     quiet=True,
                 )
-                # Probe with a single OID first; unreachable hosts (the common
-                # case during a scan) are skipped after one timeout.
-                try:
-                    description = await client.get_description()
-                except Exception:  # pylint: disable=broad-except
-                    return None
-                if not description:
-                    return None
-                try:
-                    system_info = await client.get_system_info()
-                except Exception:  # pylint: disable=broad-except
-                    system_info = {"description": description}
+                with closing(client):
+                    # Probe with a single OID first; unreachable hosts (the common
+                    # case during a scan) are skipped after one timeout.
+                    try:
+                        description = await client.get_description()
+                    except Exception:  # pylint: disable=broad-except
+                        return None
+                    if not description:
+                        return None
+                    try:
+                        system_info = await client.get_system_info()
+                    except Exception:  # pylint: disable=broad-except
+                        system_info = {"description": description}
 
             if not system_info.get("description"):
                 system_info["description"] = description
@@ -352,6 +354,8 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             except Exception:  # pylint: disable=broad-except
                 _LOGGER.exception("Error connecting to printer")
                 errors["base"] = "cannot_connect"
+            finally:
+                client.close()
 
         # Determine SNMP version (from user_input or default)
         snmp_version = user_input.get(CONF_SNMP_VERSION, "2c") if user_input else "2c"
@@ -485,18 +489,18 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         working_version = None
 
         for snmp_version in ["2c", "1"]:
+            client = SNMPClient(
+                host=host,
+                port=DEFAULT_PORT,
+                snmp_version=snmp_version,
+                community=DEFAULT_COMMUNITY,
+                timeout=2.5,  # 2.5 seconds per request
+                retries=1,  # 1 retry = total ~5 seconds max per version
+                quiet=True,
+            )
             try:
                 _LOGGER.info(
                     "Trying to connect to %s using SNMP v%s", host, snmp_version
-                )
-                client = SNMPClient(
-                    host=host,
-                    port=DEFAULT_PORT,
-                    snmp_version=snmp_version,
-                    community=DEFAULT_COMMUNITY,
-                    timeout=2.5,  # 2.5 seconds per request
-                    retries=1,  # 1 retry = total ~5 seconds max per version
-                    quiet=True,
                 )
                 system_info = await client.get_system_info()
                 device_info = await client.get_device_info()
@@ -538,6 +542,8 @@ class SNMPPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
                 _LOGGER.debug("Traceback: %s", traceback.format_exc())
                 continue  # Try next version
+            finally:
+                client.close()
 
         # If we couldn't connect with either version, abort
         if system_info is None or device_info is None:
@@ -811,3 +817,5 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             # Go back to init step
             self._data = {}
             return await self.async_step_init(user_input={})
+        finally:
+            client.close()

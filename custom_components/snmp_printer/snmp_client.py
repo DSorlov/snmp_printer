@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 import re
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from pysnmp.hlapi.v3arch.asyncio import (
@@ -62,6 +64,24 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
+def _uses_engine(func: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
+    """Keep the SNMP engine alive until the decorated request has finished."""
+
+    @functools.wraps(func)
+    async def wrapper(self: SNMPClient, *args: Any) -> Any:
+        if self._closed:
+            raise RuntimeError("SNMP client is closed")
+        self._active_requests += 1
+        try:
+            return await func(self, *args)
+        finally:
+            self._active_requests -= 1
+            if self._closed:
+                self._release_engine()
+
+    return wrapper
+
+
 class SNMPClient:
     """SNMP client for printer communication."""
 
@@ -104,6 +124,8 @@ class SNMPClient:
 
         self._engine = None  # Will be created on first use
         self._transport = None  # Will be created async
+        self._active_requests = 0
+        self._closed = False
         self._auth_data = self._get_auth_data()
 
         # Connection state tracking for better error logging
@@ -116,6 +138,23 @@ class SNMPClient:
         if self._engine is None:
             self._engine = SnmpEngine()
         return self._engine
+
+    def close(self) -> None:
+        """Release the SNMP engine, its socket and its timer task.
+
+        The client cannot be used afterwards. Requests that are still running
+        finish first, because closing the engine also stops their timeout.
+        """
+        self._closed = True
+        self._release_engine()
+
+    def _release_engine(self) -> None:
+        """Close the engine unless a request still needs it."""
+        if self._active_requests or self._engine is None:
+            return
+        self._engine.close_dispatcher()
+        self._engine = None
+        self._transport = None
 
     def _handle_snmp_error(self, error_message: str) -> None:
         """Handle SNMP errors with intelligent logging to reduce spam."""
@@ -224,13 +263,13 @@ class SNMPClient:
     async def test_connection(self) -> bool:
         """Test the SNMP connection."""
         try:
-            await self._ensure_transport()
             result = await self._get_oid(OID_SYSTEM_DESCRIPTION)
             return result is not None
         except Exception as err:
             _LOGGER.error("Connection test failed: %s", err)
             raise
 
+    @_uses_engine
     async def _get_oid(self, oid: str) -> Any:
         """Get a single OID value."""
         await self._ensure_transport()
@@ -285,6 +324,7 @@ class SNMPClient:
 
         return None
 
+    @_uses_engine
     async def _walk_oid(self, oid: str) -> dict[str, str]:
         """Walk an OID tree (async operation) and return as dict."""
         await self._ensure_transport()
@@ -333,6 +373,7 @@ class SNMPClient:
                         results[index] = str(varBind[1])
         return results
 
+    @_uses_engine
     async def _set_oid(self, oid: str, value: str) -> bool:
         """Set an OID value."""
         try:

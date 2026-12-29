@@ -67,6 +67,10 @@ jobs:
         run: |
           python -c "from custom_components.snmp_printer import DOMAIN"
           python -c "from custom_components.snmp_printer.const import DOMAIN"
+
+      - name: Run tests
+        run: |
+          python -m pytest tests
           
   validate-translations:
     name: Validate Translations
