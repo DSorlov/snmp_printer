@@ -101,7 +101,7 @@
         "name": "Cover status"
       },
       "errors": {
-        "name": "Errors"
+        "name": "Alerts"
       },
       "display": {
         "name": "Display"

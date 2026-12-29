@@ -101,7 +101,7 @@
         "name": "Dækselstatus"
       },
       "errors": {
-        "name": "Fejl"
+        "name": "Advarsler"
       },
       "display": {
         "name": "Display"

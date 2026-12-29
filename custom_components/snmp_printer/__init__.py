@@ -159,6 +159,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 "input_trays": await snmp_client.get_input_trays(),
                 "display_text": await snmp_client.get_display_text(),
                 "errors": await snmp_client.get_printer_errors(),
+                "alerts": await snmp_client.get_alerts(),
             }
             # Do not keep incomplete data if the printer was switched off meanwhile.
             # Ask again, because some printers never answer certain requests.

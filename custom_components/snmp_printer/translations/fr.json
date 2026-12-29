@@ -101,7 +101,7 @@
         "name": "État du capot"
       },
       "errors": {
-        "name": "Erreurs"
+        "name": "Alertes"
       },
       "display": {
         "name": "Affichage"

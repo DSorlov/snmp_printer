@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the printer is used. Existing entity IDs do not change
 
 ### Changed
+- The errors sensor is now called alerts and shows the most serious alert of the
+  printer, for example an empty toner. All alerts are listed in its attributes. Before,
+  it only showed an error counter, which is now an attribute. Entity IDs do not
+  change, but check automations that use this sensor
 - OKI printers: the transfer unit and fuser now show how much is left. These
   printers count the used pages up, so a nearly new unit was shown as almost empty.
   The history of these sensors has a jump at the update.

@@ -12,7 +12,12 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST, PERCENTAGE, UnitOfTime
+from homeassistant.const import (
+    CONF_HOST,
+    MAX_LENGTH_STATE_STATE,
+    PERCENTAGE,
+    UnitOfTime,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -536,7 +541,7 @@ class PrinterTraySensor(PrinterSensorBase):
 
 
 class PrinterErrorSensor(PrinterSensorBase):
-    """Representation of a printer error sensor."""
+    """Most serious active alert, all alerts are in the attributes."""
 
     def __init__(
         self,
@@ -563,8 +568,26 @@ class PrinterErrorSensor(PrinterSensorBase):
         if not self.coordinator.data:
             return "none"
 
-        errors = self.coordinator.data.get("errors")
-        return errors if errors else "none"
+        for alert in self.coordinator.data.get("alerts", []):
+            if alert["severity"] != "other":  # For example power save mode
+                return alert["description"][:MAX_LENGTH_STATE_STATE]
+
+        return "none"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return all alerts."""
+        data = self.coordinator.data or {}
+        alerts = data.get("alerts", [])
+        attributes = {
+            "count": len(alerts),
+            "alerts": alerts,
+            "error_counter": data.get("errors"),
+        }
+        if not self.is_printer_online:
+            attributes["using_cached_data"] = True
+            attributes["last_updated"] = data.get("offline_since")
+        return attributes
 
     @property
     def entity_registry_enabled_default(self) -> bool:

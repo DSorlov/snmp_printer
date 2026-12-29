@@ -121,7 +121,13 @@ class PollTest(unittest.IsolatedAsyncioTestCase):
         client.get_device_info = AsyncMock(return_value={})
         client.get_description = AsyncMock()
         client.get_supplies = AsyncMock(return_value=[])
-        for name in ("cover_status", "input_trays", "display_text", "printer_errors"):
+        for name in (
+            "cover_status",
+            "input_trays",
+            "display_text",
+            "printer_errors",
+            "alerts",
+        ):
             setattr(client, f"get_{name}", AsyncMock(return_value=None))
         return client
 

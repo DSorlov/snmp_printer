@@ -101,7 +101,7 @@
         "name": "Deksestatus"
       },
       "errors": {
-        "name": "Feil"
+        "name": "Varsler"
       },
       "display": {
         "name": "Skjerm"

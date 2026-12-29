@@ -32,7 +32,12 @@ from pysnmp.proto.errind import OidNotIncreasing
 from pysnmp.proto.rfc1902 import OctetString
 
 from .const import (
+    ALERT_SEVERITY,
+    ALERT_SEVERITY_ORDER,
     DEFAULT_ERROR_LOG_INTERVAL,
+    OID_ALERT_CODE,
+    OID_ALERT_DESCRIPTION,
+    OID_ALERT_SEVERITY,
     OID_COVER_DESCRIPTION,
     OID_COVER_STATUS,
     OID_DEVICE_DESCRIPTION,
@@ -611,6 +616,41 @@ class SNMPClient:
         """Get printer error messages."""
         errors = await self._get_oid(OID_DEVICE_ERRORS)
         return errors if errors and errors != "0" and errors != "" else None
+
+    async def get_alerts(self) -> list[dict[str, Any]]:
+        """Get the active alerts, most serious first."""
+        severities = await self._walk_oid(OID_ALERT_SEVERITY)
+        if not severities:
+            return []
+        codes = await self._walk_oid(OID_ALERT_CODE)
+        descriptions = await self._walk_oid(OID_ALERT_DESCRIPTION)
+
+        alerts = []
+        for index, severity in severities.items():
+            code = codes.get(index, "")
+            code = int(code) if code.isdecimal() else 2  # 2 is unknown
+            description = descriptions.get(index, "")
+            try:  # pysnmp decodes all texts as Latin-1
+                description = description.encode("latin-1").decode()
+            except UnicodeError:
+                pass
+            alerts.append(
+                {
+                    "severity": ALERT_SEVERITY.get(severity, "other"),
+                    "code": code,
+                    "description": description.strip("\0 ") or f"Alert {code}",
+                }
+            )
+
+        # Printers may list the same alerts in another order each time
+        alerts.sort(
+            key=lambda alert: (
+                ALERT_SEVERITY_ORDER.index(alert["severity"]),
+                alert["code"],
+                alert["description"],
+            )
+        )
+        return alerts
 
     async def get_page_counts(self) -> dict[str, int]:
         """Get page counts including total, color, and black/white pages."""

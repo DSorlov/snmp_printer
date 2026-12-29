@@ -191,3 +191,12 @@ PRINTER_MANUFACTURERS = [
     "Sharp",
     "Xerox",
 ]
+
+# Printer MIB alert table (RFC 3805)
+OID_ALERT_SEVERITY: Final = "1.3.6.1.2.1.43.18.1.1.2"
+OID_ALERT_CODE: Final = "1.3.6.1.2.1.43.18.1.1.7"
+OID_ALERT_DESCRIPTION: Final = "1.3.6.1.2.1.43.18.1.1.8"
+
+# All other severities are only information
+ALERT_SEVERITY: Final = {"3": "critical", "4": "warning", "5": "warning"}
+ALERT_SEVERITY_ORDER: Final = ("critical", "warning", "other")

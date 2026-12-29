@@ -101,7 +101,7 @@
         "name": "Abdeckungsstatus"
       },
       "errors": {
-        "name": "Fehler"
+        "name": "Warnungen"
       },
       "display": {
         "name": "Anzeige"

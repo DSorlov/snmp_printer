@@ -19,6 +19,7 @@ project where possible.
 
 - :mag: **Automatic Discovery**: Automatically discovers SNMP-enabled printers via Zeroconf/mDNS
 - :printer: **Wide Printer Support**: Compatible with Brother, Canon, HP, Konica Minolta, Kyocera, Lexmark, OKI, Panasonic, Ricoh, Samsung, Sharp, and Xerox printers
+- :warning: **Alerts**: Shows what the printer reports, for example an empty toner, an open cover or a paper jam
 - :bar_chart: **Monitoring**: Track printer status, toner levels, paper trays, drums, and more
 - :wrench: **SNMP Version Configuration**: Support for SNMP v1, v2c, and v3
 - :floppy_disk: **Cached Values**: Remembers last known sensor values when printer is offline, so you can check toner levels without turning on the printer
@@ -124,14 +125,25 @@ automation:
 
   - alias: "Paper Jam Notification"
     trigger:
-      - platform: state
-        entity_id: sensor.office_printer_status
-        to: "jammed"
+      - platform: template
+        value_template: >
+          {{ state_attr("sensor.office_printer_alerts", "alerts")
+             | default([], true)
+             | selectattr("code", "eq", 8) | list | count > 0 }}
     action:
       - service: notify.mobile_app
         data:
           message: "Office printer has a paper jam!"
 ```
+
+The alerts sensor shows the most serious alert, or `none`. Its attribute `alerts` lists
+all of them with `severity` (`critical`, `warning` or `other`), `code` and
+`description`. The description comes from the printer, the code is standardized in
+[RFC 3805](https://www.rfc-editor.org/rfc/rfc3805) (`PrtAlertCodeTC` in the
+[IANA-PRINTER-MIB](https://www.iana.org/assignments/ianaprinter-mib/ianaprinter-mib)):
+for example 3 for an open cover, 8 for a paper jam and 1101 for an empty toner.
+
+If the sensor was added by an older version, its entity ID still ends with `_errors`.
 
 ## Troubleshooting
 
