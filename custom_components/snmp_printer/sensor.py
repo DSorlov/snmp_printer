@@ -287,6 +287,7 @@ class PrinterPageCountSensor(PrinterSensorBase):
         self._attr_unique_id = f"{unique_id}_page_count"
         self._attr_icon = "mdi:counter"
         self._attr_native_unit_of_measurement = "pages"
+        self._attr_state_class = SensorStateClass.TOTAL_INCREASING
 
     @property
     def native_value(self) -> int | None:
